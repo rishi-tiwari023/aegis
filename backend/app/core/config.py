@@ -1,0 +1,38 @@
+import os
+from dotenv import load_dotenv
+from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic import AnyHttpUrl, validator
+from typing import List, Union
+
+load_dotenv()
+
+class Settings(BaseSettings):
+    PROJECT_NAME: str = os.getenv("PROJECT_NAME", "Aegis Backend")
+    API_V1_STR: str = os.getenv("API_V1_STR", "/api/v1")
+    
+    BACKEND_CORS_ORIGINS: List[AnyHttpUrl] = []
+    
+    @validator("BACKEND_CORS_ORIGINS", pre=True)
+    def assemble_cors_origins(cls, v: Union[str, List[str]]) -> Union[List[str], str]:
+        if isinstance(v, str) and not v.startswith("["):
+            return [i.strip() for i in v.split(",")]
+        elif isinstance(v, (list, str)):
+            return v
+        raise ValueError(v)
+
+    # JWT Authentication
+    SECRET_KEY: str = os.getenv("SECRET_KEY")
+    ALGORITHM: str = os.getenv("ALGORITHM")
+    ACCESS_TOKEN_EXPIRE_MINUTES: int = int(os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES", "11520"))
+
+    # MongoDB Setup
+    MONGODB_URI: str = os.getenv("MONGODB_URI")
+    MONGO_DB_NAME: str = os.getenv("MONGO_DB_NAME")
+    
+    # ChromaDB Setup
+    CHROMADB_HOST: str = os.getenv("CHROMADB_HOST")
+    CHROMADB_PORT: int = int(os.getenv("CHROMADB_PORT", "8000"))
+
+    model_config = SettingsConfigDict(env_file=".env", case_sensitive=True)
+
+settings = Settings()
