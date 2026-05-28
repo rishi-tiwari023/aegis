@@ -1,6 +1,7 @@
-from pydantic import BaseModel, Field
-from typing import Optional
 from datetime import datetime
+
+from pydantic import BaseModel, Field
+
 
 class ThreatLogBase(BaseModel):
     content: str
@@ -8,12 +9,14 @@ class ThreatLogBase(BaseModel):
     risk_score: float
     label: str
 
+
 class ThreatLogCreate(ThreatLogBase):
     pass
+
 
 class ThreatLog(ThreatLogBase):
     id: str = Field(alias="_id")
     timestamp: datetime = Field(default_factory=datetime.utcnow)
-    
+
     class Config:
         populate_by_name = True
