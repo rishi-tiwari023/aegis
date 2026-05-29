@@ -39,6 +39,13 @@ class Settings(BaseSettings):
     CHROMADB_HOST: str = os.getenv("CHROMADB_HOST")
     CHROMADB_PORT: int = int(os.getenv("CHROMADB_PORT", "8000"))
 
+    # Model Setup
+    MODEL_DIR: str = os.getenv("MODEL_DIR", "models")
+    MODEL_DEFAULT_VERSION: str = os.getenv("MODEL_DEFAULT_VERSION", "v1")
+    MODEL_INFERENCE_TIMEOUT: float = float(
+        os.getenv("MODEL_INFERENCE_TIMEOUT", "30.0")
+    )
+
     model_config = SettingsConfigDict(env_file=".env", case_sensitive=True)
 
 
