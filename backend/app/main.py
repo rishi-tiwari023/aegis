@@ -25,6 +25,18 @@ async def lifespan(app: FastAPI):
     setup_logging()
     logger.info("Starting up FastAPI application...")
     await connect_to_mongo()
+
+    # Run model loading in a separate thread to not block event loop
+    import asyncio
+
+    from app.services.model_service import model_service
+
+    success = await asyncio.to_thread(
+        model_service.load_model, settings.MODEL_DEFAULT_VERSION
+    )
+    if not success:
+        logger.error("Failed to load ML model during startup.")
+
     yield
     # Shutdown
     logger.info("Shutting down FastAPI application...")
