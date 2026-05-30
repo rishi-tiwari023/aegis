@@ -1,6 +1,8 @@
+import { Card } from '../components/index.js'
+
 function HomePage() {
   return (
-    <div className="rounded-lg border border-slate-200 bg-white p-6 shadow-panel dark:border-slate-800 dark:bg-slate-900">
+    <Card>
       <p className="text-sm font-semibold uppercase tracking-[0.18em] text-primary-600 dark:text-primary-300">
         Home
       </p>
@@ -9,7 +11,7 @@ function HomePage() {
         Routing, design tokens, TailwindCSS, and the React foundation are ready for the next
         phase of implementation.
       </p>
-    </div>
+    </Card>
   )
 }
 
