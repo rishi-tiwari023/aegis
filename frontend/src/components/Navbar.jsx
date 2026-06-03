@@ -3,9 +3,9 @@ import { NavLink } from 'react-router-dom'
 import Badge from './Badge.jsx'
 import Button from './Button.jsx'
 
-function Navbar({ isDarkMode, items, onToggleDarkMode }) {
+function Navbar({ isDarkMode, items, onOpenMenu, onToggleDarkMode }) {
   return (
-    <header className="border-b border-slate-200 bg-white/85 px-5 py-4 backdrop-blur dark:border-slate-800 dark:bg-slate-900/85">
+    <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/85 px-4 py-4 backdrop-blur dark:border-slate-800 dark:bg-slate-900/85 sm:px-5">
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-4">
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.2em] text-accent-700 dark:text-accent-300">
@@ -46,7 +46,12 @@ function Navbar({ isDarkMode, items, onToggleDarkMode }) {
           <Button aria-label="User menu" className="size-10 px-0 py-0" variant="ghost">
             <UserCircle size={20} />
           </Button>
-          <Button aria-label="Open navigation" className="size-10 px-0 py-0 md:hidden" variant="ghost">
+          <Button
+            aria-label="Open navigation"
+            className="size-10 px-0 py-0 md:hidden"
+            onClick={onOpenMenu}
+            variant="ghost"
+          >
             <Menu size={20} />
           </Button>
         </div>
