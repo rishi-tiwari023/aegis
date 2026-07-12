@@ -78,3 +78,28 @@ def test_non_english_text_produces_explanation():
     assert result["method"] == "lime"
     assert result["predicted_ai_probability"] == pytest.approx(0.2)
     assert isinstance(result["highlighted_tokens"], list)
+
+
+def test_cache_reuses_result_and_protects_stored_data(monkeypatch):
+    from ml.explainability import cache
+
+    calls = []
+
+    def fake_explanation(text, model, method="lime"):
+        calls.append((text, method))
+        return {"highlighted_tokens": [{"token": "example", "importance": 0.5}]}
+
+    monkeypatch.setattr(cache, "generate_explanation", fake_explanation)
+    explainer = cache.CachedExplainer(DemoClassifier())
+
+    first = explainer.explain("example text")
+    first["highlighted_tokens"][0]["importance"] = 999
+
+    second = explainer.explain("example text")
+
+    assert len(calls) == 1
+    assert second["highlighted_tokens"][0]["importance"] == 0.5
+
+    second["highlighted_tokens"].clear()
+    assert explainer.explain("example text")["highlighted_tokens"]
+    assert len(calls) == 1
