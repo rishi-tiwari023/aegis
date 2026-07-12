@@ -112,7 +112,11 @@ def explain_with_shap(text: str, model: Any) -> dict[str, Any]:
         masker,
         output_names=["human", "ai"],
     )
-    explanation = explainer([prepared])
+    explanation = explainer(
+        [prepared],
+        max_evals=64,
+        batch_size=16,
+    )
 
     tokens = explanation.data[0]
     ai_values = np.asarray(explanation.values)[0, :, 1]
