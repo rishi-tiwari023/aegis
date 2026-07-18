@@ -32,4 +32,8 @@ export function analyzeText(text, options = {}) {
   return api.post('/api/v1/analyze', { text, options }).then((response) => response.data)
 }
 
+export function verifyClaim(claim, context = '') {
+  return api.post('/api/v1/verify', { claim, context }).then((response) => response.data)
+}
+
 export default api
