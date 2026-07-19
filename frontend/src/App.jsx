@@ -1,11 +1,18 @@
-import { useEffect, useState } from 'react'
-import { Route, Routes } from 'react-router-dom'
-import { BarChart3, Bot, FileCheck2, Home, Search, ShieldAlert, X } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { Link, Navigate, Route, Routes, useLocation, useNavigate, useOutlet } from 'react-router-dom'
+import { BarChart3, Bot, ChevronRight, FileCheck2, Home, Search, ShieldAlert, X } from 'lucide-react'
+import { CSSTransition, SwitchTransition } from 'react-transition-group'
 import { Navbar, Sidebar } from './components/index.js'
+import { AuthProvider } from './auth/AuthContext.jsx'
+import ProtectedRoute from './auth/ProtectedRoute.jsx'
+import { API_SERVER_ERROR_EVENT } from './auth/session.js'
+import { useAuth } from './auth/useAuth.js'
 import { AlertStoreProvider, useAlertStore } from './hooks/useAlertStore.jsx'
 import AnalyzePage from './pages/AnalyzePage.jsx'
 import DashboardPage from './pages/DashboardPage.jsx'
+import ErrorPage from './pages/ErrorPage.jsx'
 import HomePage from './pages/HomePage.jsx'
+import LoginPage from './pages/LoginPage.jsx'
 import MonitorPage from './pages/MonitorPage.jsx'
 import VerifyPage from './pages/VerifyPage.jsx'
 
@@ -16,6 +23,25 @@ const navItems = [
   { to: '/monitor', label: 'Monitor', icon: Bot },
   { to: '/dashboard', label: 'Dashboard', icon: BarChart3 },
 ]
+
+function ApiErrorRedirector() {
+  const location = useLocation()
+  const navigate = useNavigate()
+
+  useEffect(() => {
+    function handleServerError() {
+      navigate('/error', {
+        replace: true,
+        state: { from: location },
+      })
+    }
+
+    window.addEventListener(API_SERVER_ERROR_EVENT, handleServerError)
+    return () => window.removeEventListener(API_SERVER_ERROR_EVENT, handleServerError)
+  }, [location, navigate])
+
+  return null
+}
 
 // ---------------------------------------------------------------------------
 // Toast container — critical alert toasts, auto-dismiss after 10 s
@@ -58,6 +84,11 @@ function ToastContainer() {
 // ---------------------------------------------------------------------------
 
 function AppShell() {
+  const { signOut } = useAuth()
+  const location = useLocation()
+  const navigate = useNavigate()
+  const outlet = useOutlet()
+  const pageTransitionRef = useRef(null)
   const [isMobileNavOpen, setIsMobileNavOpen] = useState(false)
   const [isDarkMode, setIsDarkMode] = useState(() => {
     const storedTheme = localStorage.getItem('aegis-theme')
@@ -70,6 +101,13 @@ function AppShell() {
     localStorage.setItem('aegis-theme', isDarkMode ? 'dark' : 'light')
   }, [isDarkMode])
 
+  function handleLogout() {
+    signOut()
+    navigate('/login', { replace: true })
+  }
+
+  const activePage = navItems.find((item) => item.to === location.pathname)
+
   return (
     <div className="min-h-screen bg-slate-50 text-slate-950 antialiased dark:bg-slate-950 dark:text-slate-100">
       <Sidebar items={navItems} />
@@ -80,17 +118,38 @@ function AppShell() {
           isDarkMode={isDarkMode}
           items={navItems}
           onOpenMenu={() => setIsMobileNavOpen(true)}
+          onLogout={handleLogout}
           onToggleDarkMode={() => setIsDarkMode((value) => !value)}
         />
 
         <section className="mx-auto max-w-6xl px-4 py-6 sm:px-5 lg:px-8">
-          <Routes>
-            <Route path="/" element={<HomePage />} />
-            <Route path="/analyze" element={<AnalyzePage />} />
-            <Route path="/verify" element={<VerifyPage />} />
-            <Route path="/monitor" element={<MonitorPage />} />
-            <Route path="/dashboard" element={<DashboardPage />} />
-          </Routes>
+          {activePage && activePage.to !== '/' && (
+            <nav aria-label="Breadcrumb" className="mb-5">
+              <ol className="flex items-center gap-2 text-sm">
+                <li>
+                  <Link className="font-medium text-slate-500 transition-colors hover:text-primary-700 dark:text-slate-400 dark:hover:text-primary-300" to="/">
+                    Home
+                  </Link>
+                </li>
+                <li aria-hidden="true" className="text-slate-400">
+                  <ChevronRight size={15} />
+                </li>
+                <li aria-current="page" className="font-semibold text-slate-900 dark:text-slate-100">
+                  {activePage.label}
+                </li>
+              </ol>
+            </nav>
+          )}
+          <SwitchTransition mode="out-in">
+            <CSSTransition
+              classNames="page-transition"
+              key={location.pathname}
+              nodeRef={pageTransitionRef}
+              timeout={180}
+            >
+              <div ref={pageTransitionRef}>{outlet}</div>
+            </CSSTransition>
+          </SwitchTransition>
         </section>
       </main>
 
@@ -106,7 +165,23 @@ function AppShell() {
 function App() {
   return (
     <AlertStoreProvider>
-      <AppShell />
+      <AuthProvider>
+        <ApiErrorRedirector />
+        <Routes>
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/error" element={<ErrorPage />} />
+          <Route element={<ProtectedRoute />}>
+            <Route element={<AppShell />}>
+              <Route index element={<HomePage />} />
+              <Route path="/analyze" element={<AnalyzePage />} />
+              <Route path="/verify" element={<VerifyPage />} />
+              <Route path="/monitor" element={<MonitorPage />} />
+              <Route path="/dashboard" element={<DashboardPage />} />
+            </Route>
+          </Route>
+          <Route path="*" element={<Navigate replace to="/" />} />
+        </Routes>
+      </AuthProvider>
     </AlertStoreProvider>
   )
 }

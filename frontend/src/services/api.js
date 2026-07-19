@@ -1,4 +1,9 @@
 import axios from 'axios'
+import {
+  API_SERVER_ERROR_EVENT,
+  AUTH_INVALID_EVENT,
+  AUTH_TOKEN_KEY,
+} from '../auth/session.js'
 
 const api = axios.create({
   baseURL: import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000',
@@ -6,9 +11,10 @@ const api = axios.create({
 })
 
 api.interceptors.request.use((config) => {
-  const token = localStorage.getItem('aegis-token')
+  const token = localStorage.getItem(AUTH_TOKEN_KEY)
+  const isLoginRequest = config.url?.endsWith('/auth/login')
 
-  if (token) {
+  if (token && !isLoginRequest) {
     config.headers.Authorization = `Bearer ${token}`
   }
 
@@ -18,6 +24,17 @@ api.interceptors.request.use((config) => {
 api.interceptors.response.use(
   (response) => response,
   (error) => {
+    const status = error.response?.status
+
+    if (status === 401 && !error.config?.url?.endsWith('/auth/login')) {
+      localStorage.removeItem(AUTH_TOKEN_KEY)
+      window.dispatchEvent(new Event(AUTH_INVALID_EVENT))
+    }
+
+    if (status === 500) {
+      window.dispatchEvent(new Event(API_SERVER_ERROR_EVENT))
+    }
+
     const rawDetail = error.response?.data?.detail
     const detailMessage = Array.isArray(rawDetail)
       ? rawDetail.map((item) => item.msg || item.message || JSON.stringify(item)).join('; ')
@@ -37,6 +54,16 @@ api.interceptors.response.use(
 
 export function analyzeText(text, options = {}) {
   return api.post('/api/v1/analyze', { text, options }).then((response) => response.data)
+}
+
+export function loginWithEmail(email, password) {
+  const formData = new URLSearchParams({ username: email.trim(), password })
+
+  return api
+    .post('/api/v1/auth/login', formData, {
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    })
+    .then((response) => response.data)
 }
 
 export function getTaskStatus(taskId) {
@@ -162,8 +189,10 @@ export function getDashboardThreats(limit = 100) {
   return api.get('/api/v1/dashboard/threats', { params: { limit } }).then((response) => response.data)
 }
 
-export function getDashboardTrends() {
-  return api.get('/api/v1/dashboard/trends').then((response) => response.data)
+export function getDashboardTrends(granularity = 'hourly') {
+  return api
+    .get('/api/v1/dashboard/trends', { params: { granularity } })
+    .then((response) => response.data)
 }
 
 export function getDashboardHeatmap() {

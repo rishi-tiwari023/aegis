@@ -75,6 +75,48 @@ class TestPersistenceService(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(results), 1)
         self.assertEqual(results[0].source, "twitter")
 
+    async def test_get_dashboard_trends_returns_chart_series(self):
+        now = datetime.utcnow()
+        await self.service.threat_collection.insert_many(
+            [
+                {
+                    "source": "telegram",
+                    "content": "t1",
+                    "risk_score": 0.95,
+                    "created_at": now,
+                },
+                {
+                    "source": "twitter",
+                    "content": "t2",
+                    "risk_score": 0.82,
+                    "created_at": now,
+                },
+                {
+                    "source": "telegram",
+                    "content": "t3",
+                    "risk_score": 0.61,
+                    "created_at": now,
+                },
+                {
+                    "source": "email",
+                    "content": "t4",
+                    "risk_score": 0.15,
+                    "created_at": now,
+                },
+            ]
+        )
+
+        trends = await self.service.get_dashboard_trends(granularity="daily")
+
+        self.assertIsInstance(trends, list)
+        self.assertGreater(len(trends), 0)
+        self.assertIn("time", trends[0])
+        self.assertIn("total", trends[0])
+        self.assertIn("critical", trends[0])
+        self.assertIn("high", trends[0])
+        self.assertIn("telegram", trends[0])
+        self.assertIn("twitter", trends[0])
+
     async def test_setup_indexes(self):
         await self.service.setup_indexes()
         self.assertTrue(True)
