@@ -38,6 +38,14 @@ class Settings(BaseSettings):
     # ChromaDB Setup
     CHROMADB_HOST: str = os.getenv("CHROMADB_HOST")
     CHROMADB_PORT: int = int(os.getenv("CHROMADB_PORT", "8000"))
+    CHROMADB_COLLECTION_NAME: str = os.getenv(
+        "CHROMADB_COLLECTION_NAME", "fact_checking"
+    )
+
+    # RAG Settings
+    RAG_CACHE_TTL_SECONDS: int = int(
+        os.getenv("RAG_CACHE_TTL_SECONDS", "3600")
+    )
 
     # Model Setup
     MODEL_DIR: str = os.getenv("MODEL_DIR", "models")
@@ -46,7 +54,9 @@ class Settings(BaseSettings):
         os.getenv("MODEL_INFERENCE_TIMEOUT", "30.0")
     )
 
-    model_config = SettingsConfigDict(env_file=".env", case_sensitive=True)
+    model_config = SettingsConfigDict(
+        env_file=".env", case_sensitive=True, extra="ignore"
+    )
 
 
 settings = Settings()
