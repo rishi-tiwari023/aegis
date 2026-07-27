@@ -4,35 +4,23 @@ import {
   CheckCircle2,
   ChevronDown,
   CircleHelp,
+  Clipboard,
+  ExternalLink,
   FileSearch,
   RotateCcw,
   XCircle,
 } from 'lucide-react'
 import { Badge, Button, Card, Input, Spinner } from '../components/index.js'
-import { verifyClaim } from '../services/api.js'
+import { generateCounterNarrative, verifyClaim } from '../services/api.js'
 import { classNames } from '../utils/classNames.js'
 
+const toneOptions = ['Formal', 'Neutral', 'Persuasive']
+
 const verdictConfig = {
-  TRUE: {
-    icon: CheckCircle2,
-    label: 'TRUE',
-    variant: 'success',
-  },
-  FALSE: {
-    icon: XCircle,
-    label: 'FALSE',
-    variant: 'danger',
-  },
-  PARTIALLY_TRUE: {
-    icon: AlertTriangle,
-    label: 'PARTIALLY TRUE',
-    variant: 'warning',
-  },
-  UNVERIFIED: {
-    icon: CircleHelp,
-    label: 'UNVERIFIED',
-    variant: 'neutral',
-  },
+  TRUE: { icon: CheckCircle2, label: 'TRUE', variant: 'success' },
+  FALSE: { icon: XCircle, label: 'FALSE', variant: 'danger' },
+  PARTIALLY_TRUE: { icon: AlertTriangle, label: 'PARTIALLY TRUE', variant: 'warning' },
+  UNVERIFIED: { icon: CircleHelp, label: 'UNVERIFIED', variant: 'neutral' },
 }
 
 function getResultValue(result, keys) {
@@ -55,11 +43,53 @@ function normalizeVerdict(value) {
   return verdictConfig[normalized] ? normalized : 'UNVERIFIED'
 }
 
-function FactShieldReport({ result }) {
+function normalizeSources(result) {
+  const sources = getResultValue(result, ['sources', 'evidence', 'citations', 'raw_sources']) || []
+
+  if (!Array.isArray(sources)) {
+    return []
+  }
+
+  return sources.map((source, index) => {
+    const score = normalizeConfidence(
+      source.relevance_score ?? source.relevance ?? source.score ?? source.confidence,
+    )
+
+    return {
+      date: source.date || source.published_at || source.timestamp || '',
+      fullText:
+        source.full_text ||
+        source.fullText ||
+        source.content ||
+        source.text ||
+        source.snippet ||
+        'No evidence text returned.',
+      id: source.id || source.url || `source-${index + 1}`,
+      name: source.source_name || source.source || source.name || source.title || `Source ${index + 1}`,
+      score,
+      snippet: source.snippet || source.summary || source.text || source.content || 'No snippet returned.',
+      url: source.url || source.source_url || source.link || '',
+      metadata: source,
+    }
+  })
+}
+
+function normalizeCounterNarrative(value) {
+  if (!value) {
+    return ''
+  }
+
+  if (typeof value === 'string') {
+    return value
+  }
+
+  return value.counter_narrative || value.counterNarrative || value.text || value.response || ''
+}
+
+function FactShieldReport({ result, sources }) {
   const report = useMemo(() => {
     const verdict = normalizeVerdict(getResultValue(result, ['verdict', 'label', 'status']))
     const confidence = normalizeConfidence(getResultValue(result, ['confidence', 'score']))
-    const sources = getResultValue(result, ['sources', 'evidence', 'citations']) || []
     const reasoning =
       getResultValue(result, ['reasoning', 'explanation', 'summary']) ||
       'Fact-Shield completed verification but did not return detailed reasoning.'
@@ -67,10 +97,10 @@ function FactShieldReport({ result }) {
     return {
       confidence,
       reasoning,
-      sourcesCount: Array.isArray(sources) ? sources.length : Number(sources) || 0,
+      sourcesCount: sources.length,
       verdict,
     }
-  }, [result])
+  }, [result, sources])
 
   const config = verdictConfig[report.verdict]
   const Icon = config.icon
@@ -129,6 +159,269 @@ function FactShieldReport({ result }) {
         </div>
       </div>
     </Card>
+  )
+}
+
+function EvidenceList({ sources }) {
+  const [expandedId, setExpandedId] = useState('')
+  const [sortBy, setSortBy] = useState('relevance')
+
+  const sortedSources = useMemo(() => {
+    return [...sources].sort((first, second) => {
+      if (sortBy === 'source') {
+        return first.name.localeCompare(second.name)
+      }
+
+      if (sortBy === 'date') {
+        return new Date(second.date || 0) - new Date(first.date || 0)
+      }
+
+      return second.score - first.score
+    })
+  }, [sources, sortBy])
+
+  if (sources.length === 0) {
+    return (
+      <Card className="text-center" variant="bordered">
+        <CircleHelp className="mx-auto size-8 text-slate-400" />
+        <p className="mt-3 text-sm text-slate-600 dark:text-slate-300">
+          No evidence sources were returned for this claim.
+        </p>
+      </Card>
+    )
+  }
+
+  return (
+    <Card title="Evidence">
+      <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <p className="text-sm text-slate-600 dark:text-slate-300">
+          {sources.length} source{sources.length === 1 ? '' : 's'} consulted
+        </p>
+        <select
+          className="min-h-10 rounded-lg border border-slate-300 bg-white px-3 text-sm font-medium dark:border-slate-700 dark:bg-slate-950"
+          onChange={(event) => setSortBy(event.target.value)}
+          value={sortBy}
+        >
+          <option value="relevance">Sort by relevance</option>
+          <option value="source">Sort by source name</option>
+          <option value="date">Sort by date</option>
+        </select>
+      </div>
+
+      <div className="space-y-3">
+        {sortedSources.map((source, index) => {
+          const isExpanded = expandedId === source.id
+
+          return (
+            <article
+              className="rounded-lg border border-slate-200 p-4 dark:border-slate-800"
+              id={`evidence-${index + 1}`}
+              key={source.id}
+            >
+              <button
+                className="flex w-full flex-col gap-3 text-left sm:flex-row sm:items-start sm:justify-between"
+                onClick={() => setExpandedId(isExpanded ? '' : source.id)}
+                type="button"
+              >
+                <div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h3 className="font-semibold">{source.name}</h3>
+                    {source.url && (
+                      <a
+                        className="inline-flex items-center gap-1 text-sm font-medium text-primary-600 hover:text-primary-700"
+                        href={source.url}
+                        onClick={(event) => event.stopPropagation()}
+                        rel="noreferrer"
+                        target="_blank"
+                      >
+                        Open
+                        <ExternalLink size={14} />
+                      </a>
+                    )}
+                  </div>
+                  <p className="mt-2 text-sm leading-6 text-slate-600 dark:text-slate-300">
+                    {source.snippet}
+                  </p>
+                  {source.date && (
+                    <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">{source.date}</p>
+                  )}
+                </div>
+                <Badge variant="primary">{Math.round(source.score)}% relevant</Badge>
+              </button>
+
+              {isExpanded && (
+                <div className="mt-4 rounded-lg bg-slate-50 p-4 text-sm leading-6 text-slate-700 dark:bg-slate-950 dark:text-slate-300">
+                  {source.fullText}
+                </div>
+              )}
+            </article>
+          )
+        })}
+      </div>
+    </Card>
+  )
+}
+
+function CounterNarrativePanel({ initialCounterNarrative, onGenerate, result, sources }) {
+  const [copied, setCopied] = useState(false)
+  const [error, setError] = useState('')
+  const [isLoading, setIsLoading] = useState(false)
+  const [text, setText] = useState(initialCounterNarrative)
+  const [tone, setTone] = useState('Neutral')
+
+  async function handleGenerate(nextTone = tone) {
+    setError('')
+    setIsLoading(true)
+
+    try {
+      const data = await onGenerate(nextTone)
+      setText(normalizeCounterNarrative(data))
+    } catch (requestError) {
+      setError(requestError.message)
+    } finally {
+      setIsLoading(false)
+    }
+  }
+
+  async function handleCopy() {
+    await navigator.clipboard.writeText(narrative)
+    setCopied(true)
+    window.setTimeout(() => setCopied(false), 1600)
+  }
+
+  const narrative =
+    text ||
+    getResultValue(result, ['counter_narrative', 'counterNarrative', 'rebuttal']) ||
+    'Generate a counter-narrative to create an evidence-based response for this claim.'
+
+  return (
+    <Card title="Counter-Narrative">
+      <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex flex-wrap gap-2">
+          {toneOptions.map((option) => (
+            <Button
+              key={option}
+              onClick={() => {
+                setTone(option)
+                handleGenerate(option)
+              }}
+              variant={tone === option ? 'primary' : 'secondary'}
+            >
+              {option}
+            </Button>
+          ))}
+        </div>
+        <Button disabled={!narrative || isLoading} onClick={handleCopy} variant="secondary">
+          <Clipboard size={17} />
+          {copied ? 'Copied' : 'Copy'}
+        </Button>
+      </div>
+
+      {isLoading && <Spinner label={`Generating ${tone.toLowerCase()} response`} />}
+      {error && (
+        <p className="rounded-lg border border-danger-100 bg-danger-50 p-3 text-sm text-danger-700 dark:border-danger-700/40 dark:bg-danger-950 dark:text-danger-100">
+          {error}
+        </p>
+      )}
+      <div className="mt-4 rounded-lg border border-slate-200 bg-slate-50 p-5 text-sm leading-7 text-slate-700 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-300">
+        {renderCitations(narrative, sources)}
+      </div>
+      <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">
+        Tone is generated from the current claim and context.
+      </p>
+    </Card>
+  )
+}
+
+function RawSources({ sources }) {
+  return (
+    <Card title="Raw sources">
+      <pre className="max-h-[520px] overflow-auto rounded-lg bg-slate-950 p-4 text-xs leading-6 text-slate-100">
+        {JSON.stringify(sources.map((source) => source.metadata), null, 2)}
+      </pre>
+    </Card>
+  )
+}
+
+function renderCitations(text, sources) {
+  const parts = String(text).split(/(\[\d+\])/g)
+
+  return parts.map((part, index) => {
+    const match = part.match(/\[(\d+)\]/)
+
+    if (!match) {
+      return <span key={`${part}-${index}`}>{part}</span>
+    }
+
+    const sourceIndex = Number(match[1]) - 1
+    const source = sources[sourceIndex]
+
+    if (!source) {
+      return <span key={`${part}-${index}`}>{part}</span>
+    }
+
+    return (
+      <a
+        className="mx-1 rounded-md bg-primary-50 px-1.5 py-0.5 font-semibold text-primary-700 hover:bg-primary-100 dark:bg-primary-950 dark:text-primary-100"
+        href={`#evidence-${sourceIndex + 1}`}
+        key={`${part}-${index}`}
+      >
+        {part}
+      </a>
+    )
+  })
+}
+
+function VerifyTabs({ claim, context, result }) {
+  const [activeTab, setActiveTab] = useState('report')
+  const sources = useMemo(() => normalizeSources(result), [result])
+  const initialCounterNarrative = normalizeCounterNarrative(
+    getResultValue(result, ['counter_narrative', 'counterNarrative', 'rebuttal']),
+  )
+
+  const tabs = [
+    { id: 'report', label: 'Verification Report' },
+    { id: 'counter', label: 'Counter-Narrative' },
+    { id: 'raw', label: 'Raw Sources' },
+  ]
+
+  return (
+    <div className="space-y-5">
+      <div className="flex gap-2 overflow-x-auto rounded-lg border border-slate-200 bg-white p-1 dark:border-slate-800 dark:bg-slate-900">
+        {tabs.map((tab) => (
+          <button
+            className={classNames(
+              'whitespace-nowrap rounded-md px-4 py-2 text-sm font-semibold transition',
+              activeTab === tab.id
+                ? 'bg-primary-600 text-white'
+                : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800',
+            )}
+            key={tab.id}
+            onClick={() => setActiveTab(tab.id)}
+            type="button"
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
+
+      {activeTab === 'report' && (
+        <>
+          <FactShieldReport result={result} sources={sources} />
+          <EvidenceList sources={sources} />
+        </>
+      )}
+      {activeTab === 'counter' && (
+        <CounterNarrativePanel
+          initialCounterNarrative={initialCounterNarrative}
+          key={`${claim}-${initialCounterNarrative}`}
+          onGenerate={(tone) => generateCounterNarrative(claim, tone, context)}
+          result={result}
+          sources={sources}
+        />
+      )}
+      {activeTab === 'raw' && <RawSources sources={sources} />}
+    </div>
   )
 }
 
@@ -274,7 +567,7 @@ function VerifyPage() {
         </Card>
       )}
 
-      {result && <FactShieldReport result={result} />}
+      {result && <VerifyTabs claim={claim} context={context} result={result} />}
     </div>
   )
 }

@@ -36,4 +36,10 @@ export function verifyClaim(claim, context = '') {
   return api.post('/api/v1/verify', { claim, context }).then((response) => response.data)
 }
 
+export function generateCounterNarrative(claim, tone = 'Neutral', context = '') {
+  return api
+    .post('/api/v1/counter-narrative', { claim, tone, context })
+    .then((response) => response.data)
+}
+
 export default api
