@@ -4,8 +4,8 @@ Co-work deliverable by Member 4 (Akhil Pandey)
 """
 
 import logging
-from typing import Dict, List, Any, Optional, Union
 import math
+from typing import Any, Dict, List, Optional, Union
 
 logger = logging.getLogger(__name__)
 
@@ -21,7 +21,7 @@ class DeBERTaClassifier:
         self,
         model_name_or_path: str = "microsoft/deberta-v3-base",
         num_labels: int = 2,
-        device: str = "cpu"
+        device: str = "cpu",
     ):
         self.model_name_or_path = model_name_or_path
         self.num_labels = num_labels
@@ -36,20 +36,22 @@ class DeBERTaClassifier:
         Falls back to heuristic mode if packages/weights are unavailable.
         """
         try:
-            from transformers import AutoTokenizer, AutoModelForSequenceClassification
+            from transformers import (AutoModelForSequenceClassification,
+                                      AutoTokenizer)
 
             logger.info(f"Loading DeBERTa model from {self.model_name_or_path}...")
             self.tokenizer = AutoTokenizer.from_pretrained(self.model_name_or_path)
             self.model = AutoModelForSequenceClassification.from_pretrained(
-                self.model_name_or_path,
-                num_labels=self.num_labels
+                self.model_name_or_path, num_labels=self.num_labels
             )
             self.model.to(self.device)
             self.model.eval()
             self._is_ready = True
             return True
         except Exception as e:
-            logger.warning(f"Could not load HuggingFace DeBERTa model ({e}). Using lightweight evaluation mode.")
+            logger.warning(
+                f"Could not load HuggingFace DeBERTa model ({e}). Using lightweight evaluation mode."
+            )
             self._is_ready = False
             return False
 
@@ -63,11 +65,9 @@ class DeBERTaClassifier:
         if self._is_ready and self.model and self.tokenizer:
             try:
                 import torch
+
                 inputs = self.tokenizer(
-                    text,
-                    return_tensors="pt",
-                    truncation=True,
-                    max_length=512
+                    text, return_tensors="pt", truncation=True, max_length=512
                 ).to(self.device)
 
                 with torch.no_grad():
@@ -80,7 +80,7 @@ class DeBERTaClassifier:
                 return {
                     "label": label,
                     "probability": round(ai_prob, 4),
-                    "risk_score": round(ai_prob * 100, 2)
+                    "risk_score": round(ai_prob * 100, 2),
                 }
             except Exception as e:
                 logger.error(f"Inference error in DeBERTa model: {e}")
@@ -89,16 +89,16 @@ class DeBERTaClassifier:
         words = text.split()
         unique_ratio = len(set(words)) / max(len(words), 1)
         avg_len = sum(len(w) for w in words) / max(len(words), 1)
-        
+
         # AI text tends to be uniform in length & high vocabulary structure
         simulated_score = 0.5 + (0.3 if avg_len > 5.5 and unique_ratio < 0.8 else -0.2)
         simulated_score = max(0.05, min(0.95, simulated_score))
-        
+
         label = "AI_GENERATED" if simulated_score >= 0.5 else "HUMAN"
         return {
             "label": label,
             "probability": round(simulated_score, 4),
-            "risk_score": round(simulated_score * 100, 2)
+            "risk_score": round(simulated_score * 100, 2),
         }
 
     def predict_batch(self, texts: List[str]) -> List[Dict[str, Union[float, str]]]:
@@ -119,5 +119,5 @@ class DeBERTaClassifier:
             "optimizer": "AdamW",
             "warmup_ratio": 0.1,
             "weight_decay": 0.01,
-            "fp16": True
+            "fp16": True,
         }

@@ -85,14 +85,10 @@ def format_evidence_context(evidence_set: EvidenceSet) -> str:
     return "\n\n".join(formatted_items)
 
 
-def build_evidence_verification_prompt(
-    claim: str, evidence_set: EvidenceSet
-) -> str:
+def build_evidence_verification_prompt(claim: str, evidence_set: EvidenceSet) -> str:
     """Construct prompt for Bedrock evidence verification."""
     context = format_evidence_context(evidence_set)
-    return EVIDENCE_VERIFICATION_PROMPT.format(
-        claim=claim, evidence_context=context
-    )
+    return EVIDENCE_VERIFICATION_PROMPT.format(claim=claim, evidence_context=context)
 
 
 def build_counter_narrative_prompt(
@@ -103,4 +99,3 @@ def build_counter_narrative_prompt(
     return COUNTER_NARRATIVE_PROMPT.format(
         claim=claim, verdict=verdict, evidence_context=context
     )
-

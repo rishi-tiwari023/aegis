@@ -1,6 +1,7 @@
 from datetime import datetime, timezone
 from enum import Enum
 from typing import List, Optional
+
 from pydantic import BaseModel, Field
 
 
@@ -12,9 +13,7 @@ class SearchResult(BaseModel):
     source: str
     snippet: str
     published_at: Optional[datetime] = None
-    retrieved_at: datetime = Field(
-        default_factory=lambda: datetime.now(timezone.utc)
-    )
+    retrieved_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
 
 class Evidence(BaseModel):
@@ -33,9 +32,7 @@ class EvidenceSet(BaseModel):
 
     claim: str
     items: List[Evidence] = Field(default_factory=list)
-    retrieved_at: datetime = Field(
-        default_factory=lambda: datetime.now(timezone.utc)
-    )
+    retrieved_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
 
 class VerificationVerdict(str, Enum):

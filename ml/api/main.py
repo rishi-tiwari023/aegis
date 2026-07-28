@@ -1,9 +1,9 @@
 import asyncio
-from collections import defaultdict
 import logging
 import time
-from typing import Dict, List, Optional
 import uuid
+from collections import defaultdict
+from typing import Dict, List, Optional
 
 from fastapi import FastAPI, Request, status
 from fastapi.exceptions import RequestValidationError
@@ -13,7 +13,9 @@ from fastapi.responses import JSONResponse
 from ml.api.config import api_config
 from ml.api.routes.counter_narrative import router as counter_narrative_router
 
-logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
+logging.basicConfig(
+    level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s"
+)
 logger = logging.getLogger("aegis_api")
 
 
@@ -154,7 +156,11 @@ async def production_hardening_middleware(request: Request, call_next):
 async def validation_exception_handler(request: Request, exc: RequestValidationError):
     request_id = getattr(request.state, "request_id", None)
     errors = exc.errors()
-    msg = errors[0].get("msg", "Invalid request data.") if errors else "Invalid request data."
+    msg = (
+        errors[0].get("msg", "Invalid request data.")
+        if errors
+        else "Invalid request data."
+    )
     return JSONResponse(
         status_code=status.HTTP_400_BAD_REQUEST,
         headers={"X-Request-ID": request_id} if request_id else {},
@@ -195,14 +201,13 @@ app.include_router(counter_narrative_router)
 
 def _run_api_tests() -> None:
     from fastapi.testclient import TestClient
-    from ml.api.routes.counter_narrative import get_generator, get_search_provider
+
+    from ml.api.routes.counter_narrative import (get_generator,
+                                                 get_search_provider)
     from ml.counter_narrative.bedrock_client import BedrockInvocationError
-    from ml.counter_narrative.schemas import (
-        Citation,
-        CounterNarrativeResult,
-        SearchResult,
-        VerificationVerdict,
-    )
+    from ml.counter_narrative.schemas import (Citation, CounterNarrativeResult,
+                                              SearchResult,
+                                              VerificationVerdict)
 
     client = TestClient(app)
 
@@ -228,7 +233,10 @@ def _run_api_tests() -> None:
     # Test E: Validation request exceeding max text length (>5000 chars)
     long_text = "A" * 5001
     res_e_val = client.post("/api/v1/counter-narrative", json={"text": long_text})
-    assert res_e_val.status_code in (400, 422), f"Test E failed status: {res_e_val.status_code}"
+    assert res_e_val.status_code in (
+        400,
+        422,
+    ), f"Test E failed status: {res_e_val.status_code}"
     assert res_e_val.json()["error"]["code"] == "INVALID_REQUEST"
 
     # Dummy implementations for mock testing
@@ -244,7 +252,9 @@ def _run_api_tests() -> None:
             ]
 
     class DummyGenerator:
-        async def generate_counter_narrative(self, flagged_text: str, retrieved_evidence=None):
+        async def generate_counter_narrative(
+            self, flagged_text: str, retrieved_evidence=None
+        ):
             return CounterNarrativeResult(
                 verdict=VerificationVerdict.SUPPORTED,
                 counter_narrative="Confirmed by evidence.",
@@ -271,7 +281,9 @@ def _run_api_tests() -> None:
     # Temporarily set timeout short for test F
     orig_timeout = api_config.request_timeout
     api_config.request_timeout = 0.1
-    res_f = client.post("/api/v1/counter-narrative", json={"text": "Test timeout claim"})
+    res_f = client.post(
+        "/api/v1/counter-narrative", json={"text": "Test timeout claim"}
+    )
     api_config.request_timeout = orig_timeout
     assert res_f.status_code == 504, f"Test F failed status: {res_f.status_code}"
     assert res_f.json()["error"]["code"] == "UPSTREAM_TIMEOUT"
@@ -282,13 +294,17 @@ def _run_api_tests() -> None:
             raise RuntimeError("DDGS network timeout")
 
     app.dependency_overrides[get_search_provider] = lambda: FailingSearchProvider()
-    res_g = client.post("/api/v1/counter-narrative", json={"text": "Test failure claim"})
+    res_g = client.post(
+        "/api/v1/counter-narrative", json={"text": "Test failure claim"}
+    )
     assert res_g.status_code == 502, f"Test G failed status: {res_g.status_code}"
     assert res_g.json()["error"]["code"] == "UPSTREAM_ERROR"
 
     # Test H: Unexpected internal exception -> 500 INTERNAL_ERROR
     class CrashingGenerator:
-        async def generate_counter_narrative(self, flagged_text: str, retrieved_evidence=None):
+        async def generate_counter_narrative(
+            self, flagged_text: str, retrieved_evidence=None
+        ):
             raise Exception("Unexpected DB/Internal Error")
 
     app.dependency_overrides[get_search_provider] = lambda: DummySearchProvider()
@@ -326,7 +342,9 @@ def _run_api_tests() -> None:
             "Access-Control-Request-Method": "POST",
         },
     )
-    assert cors_res.headers.get("access-control-allow-origin") == "http://localhost:3000"
+    assert (
+        cors_res.headers.get("access-control-allow-origin") == "http://localhost:3000"
+    )
 
     # Test M: GET /health performs no external calls
     res_m = client.get("/health")

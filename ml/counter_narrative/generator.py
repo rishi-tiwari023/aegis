@@ -3,18 +3,12 @@ import re
 from typing import List, Optional
 
 from ml.counter_narrative.bedrock_client import BedrockClient, BedrockError
-from ml.counter_narrative.prompts import (
-    build_evidence_verification_prompt,
-    format_evidence_context,
-)
-from ml.counter_narrative.schemas import (
-    Citation,
-    CounterNarrativeResult,
-    Evidence,
-    EvidenceSet,
-    VerificationResult,
-    VerificationVerdict,
-)
+from ml.counter_narrative.prompts import (build_evidence_verification_prompt,
+                                          format_evidence_context)
+from ml.counter_narrative.schemas import (Citation, CounterNarrativeResult,
+                                          Evidence, EvidenceSet,
+                                          VerificationResult,
+                                          VerificationVerdict)
 from ml.counter_narrative.search import BaseSearchProvider
 
 
@@ -54,9 +48,8 @@ class CitationValidator:
                     raw_refs.extend(re.findall(r"EVIDENCE_\d+", item))
 
         if verification_result:
-            all_sources = (
-                (verification_result.supporting_sources or [])
-                + (verification_result.contradicting_sources or [])
+            all_sources = (verification_result.supporting_sources or []) + (
+                verification_result.contradicting_sources or []
             )
             for src in all_sources:
                 if isinstance(src, str):
@@ -350,7 +343,9 @@ def _run_citation_validation_tests() -> None:
         narrative_text="According to [EVIDENCE_1], this is true.",
     )
     assert len(c_a) == 1, f"Test A failed: expected 1 citation, got {len(c_a)}"
-    assert c_a[0].url == "https://example.com/source1", f"Test A failed: url mismatch {c_a[0].url}"
+    assert (
+        c_a[0].url == "https://example.com/source1"
+    ), f"Test A failed: url mismatch {c_a[0].url}"
 
     # Test B: Narrative references [EVIDENCE_99].
     c_b = CitationValidator.validate_and_build_citations(
@@ -393,7 +388,9 @@ def _run_citation_validation_tests() -> None:
         narrative_text="Fake URL model generated: https://fake-news.org/fabricated [EVIDENCE_1]",
     )
     assert len(c_f) == 1
-    assert c_f[0].url == "https://example.com/source", f"Test F failed: got {c_f[0].url}"
+    assert (
+        c_f[0].url == "https://example.com/source"
+    ), f"Test F failed: got {c_f[0].url}"
 
     # Test G: Empty EvidenceSet.
     c_g = CitationValidator.validate_and_build_citations(
@@ -413,7 +410,9 @@ def _run_citation_validation_tests() -> None:
         evidence_set=ev_set,
         narrative_text="Invalid refs: [EVIDENCE_], [EVIDENCE_abc], [EVIDENCE_0], [EVIDENCE_-1]",
     )
-    assert len(c_malformed) == 0, f"Malformed test failed: expected 0 citations, got {len(c_malformed)}"
+    assert (
+        len(c_malformed) == 0
+    ), f"Malformed test failed: expected 0 citations, got {len(c_malformed)}"
 
     # Edge cases: missing optional metadata
     ev_missing = Evidence(
@@ -435,5 +434,3 @@ def _run_citation_validation_tests() -> None:
 
 if __name__ == "__main__":
     _run_citation_validation_tests()
-
-

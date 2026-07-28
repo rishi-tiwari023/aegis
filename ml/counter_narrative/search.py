@@ -1,11 +1,12 @@
-from abc import ABC, abstractmethod
 import asyncio
-from datetime import datetime, timezone
 import logging
+from abc import ABC, abstractmethod
+from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 from urllib.parse import urlparse
 
 from ddgs import DDGS
+
 from ml.counter_narrative.schemas import SearchResult
 
 logger = logging.getLogger(__name__)

@@ -5,9 +5,10 @@ Computes continuous composite threat risk scores (0-100) and severity bands
 from transformer detection scores, intent classification, and stylometry features.
 """
 
-import time
 import functools
-from typing import List, Dict, Any, Optional
+import time
+from typing import Any, Dict, List, Optional
+
 from ml.features.stylometry import extract_stylometric_features
 
 
@@ -21,7 +22,7 @@ class RiskScoringEngine:
         weight_detection: float = 0.50,
         weight_intent: float = 0.30,
         weight_stylometry: float = 0.20,
-        cache_size: int = 1024
+        cache_size: int = 1024,
     ):
         self.w_det = weight_detection
         self.w_intent = weight_intent
@@ -36,7 +37,7 @@ class RiskScoringEngine:
             "DISINFORMATION": 0.90,
             "MALICIOUS": 0.88,
             "NEUTRAL": 0.15,
-            "HUMAN": 0.05
+            "HUMAN": 0.05,
         }
 
     def _get_severity(self, composite_score: int) -> str:
@@ -54,14 +55,16 @@ class RiskScoringEngine:
         self,
         detection_score: float,
         intent_label: str = "NEUTRAL",
-        stylometry: Optional[Dict[str, float]] = None
+        stylometry: Optional[Dict[str, float]] = None,
     ) -> Dict[str, Any]:
         """
         Calculates composite risk score (0-100) from component metrics.
         """
         det_component = max(0.0, min(1.0, detection_score))
-        
-        intent_weight_factor = self.intent_threat_weights.get(intent_label.upper(), 0.30)
+
+        intent_weight_factor = self.intent_threat_weights.get(
+            intent_label.upper(), 0.30
+        )
         intent_component = intent_weight_factor
 
         # Stylometry anomaly indicator score
@@ -70,7 +73,7 @@ class RiskScoringEngine:
             # Low perplexity + low burstiness is a characteristic AI pattern
             ppl = stylometry.get("perplexity", 50.0)
             burst = stylometry.get("burstiness", 0.0)
-            
+
             anom = 0.0
             if ppl < 25.0:
                 anom += 0.4
@@ -79,9 +82,9 @@ class RiskScoringEngine:
             sty_component = max(0.1, min(0.95, anom + 0.2))
 
         weighted_val = (
-            (self.w_det * det_component) +
-            (self.w_intent * intent_component) +
-            (self.w_sty * sty_component)
+            (self.w_det * det_component)
+            + (self.w_intent * intent_component)
+            + (self.w_sty * sty_component)
         )
 
         composite_score = int(round(weighted_val * 100))
@@ -96,15 +99,12 @@ class RiskScoringEngine:
             "stylometric_summary": {
                 "score": round(sty_component, 4),
                 "perplexity": stylometry.get("perplexity", 0.0) if stylometry else 0.0,
-                "burstiness": stylometry.get("burstiness", 0.0) if stylometry else 0.0
-            }
+                "burstiness": stylometry.get("burstiness", 0.0) if stylometry else 0.0,
+            },
         }
 
     def score(
-        self,
-        text: str,
-        detection_score: float = 0.5,
-        intent_label: str = "NEUTRAL"
+        self, text: str, detection_score: float = 0.5, intent_label: str = "NEUTRAL"
     ) -> Dict[str, Any]:
         """
         Full continuous scoring for a single text payload.
@@ -130,14 +130,22 @@ class RiskScoringEngine:
         self,
         texts: List[str],
         detection_scores: Optional[List[float]] = None,
-        intent_labels: Optional[List[str]] = None
+        intent_labels: Optional[List[str]] = None,
     ) -> List[Dict[str, Any]]:
         """
         Batch risk scoring for multi-item streams.
         """
         results = []
         for i, t in enumerate(texts):
-            det = detection_scores[i] if detection_scores and i < len(detection_scores) else 0.5
-            intent = intent_labels[i] if intent_labels and i < len(intent_labels) else "NEUTRAL"
+            det = (
+                detection_scores[i]
+                if detection_scores and i < len(detection_scores)
+                else 0.5
+            )
+            intent = (
+                intent_labels[i]
+                if intent_labels and i < len(intent_labels)
+                else "NEUTRAL"
+            )
             results.append(self.score(t, det, intent))
         return results

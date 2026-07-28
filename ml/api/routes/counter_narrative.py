@@ -1,15 +1,13 @@
 import asyncio
 import logging
 from typing import Optional
+
 from fastapi import APIRouter, Depends, Request, status
 from fastapi.responses import JSONResponse
 
 from ml.api.config import api_config
-from ml.api.schemas import (
-    CounterNarrativeRequest,
-    CounterNarrativeResponse,
-    ErrorResponse,
-)
+from ml.api.schemas import (CounterNarrativeRequest, CounterNarrativeResponse,
+                            ErrorResponse)
 from ml.counter_narrative.bedrock_client import BedrockError
 from ml.counter_narrative.evidence import prepare_evidence
 from ml.counter_narrative.generator import CounterNarrativeGenerator

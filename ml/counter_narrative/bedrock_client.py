@@ -4,19 +4,14 @@ import os
 from typing import Any, Dict, Optional
 
 import boto3
-from botocore.exceptions import (
-    BotoCoreError,
-    ClientError,
-    ConnectTimeoutError,
-    CredentialRetrievalError,
-    EndpointConnectionError,
-    NoCredentialsError,
-    PartialCredentialsError,
-    ReadTimeoutError,
-)
+from botocore.exceptions import (BotoCoreError, ClientError,
+                                 ConnectTimeoutError, CredentialRetrievalError,
+                                 EndpointConnectionError, NoCredentialsError,
+                                 PartialCredentialsError, ReadTimeoutError)
 
 try:
     from dotenv import load_dotenv
+
     load_dotenv()
 except ImportError:
     pass
@@ -104,9 +99,13 @@ class BedrockClient:
             PartialCredentialsError,
             CredentialRetrievalError,
         ):
-            raise BedrockAuthenticationError("AWS credentials missing or incomplete.") from None
+            raise BedrockAuthenticationError(
+                "AWS credentials missing or incomplete."
+            ) from None
         except Exception:
-            raise BedrockConfigurationError("Failed to initialize Bedrock Runtime client.") from None
+            raise BedrockConfigurationError(
+                "Failed to initialize Bedrock Runtime client."
+            ) from None
 
     def _extract_text_from_converse_response(self, response: Dict[str, Any]) -> str:
         """Extract string response from Bedrock Converse API response."""
@@ -140,7 +139,9 @@ class BedrockClient:
         except Exception as e:
             if isinstance(e, BedrockError):
                 raise
-            raise BedrockInvocationError("Failed to parse Bedrock response structure.") from None
+            raise BedrockInvocationError(
+                "Failed to parse Bedrock response structure."
+            ) from None
 
     def _invoke_model_fallback(
         self,
@@ -181,7 +182,10 @@ class BedrockClient:
         elif "amazon.nova" in model_id_lower:
             body = {
                 "messages": [{"role": "user", "content": [{"text": prompt}]}],
-                "inferenceConfig": {"max_new_tokens": max_tokens, "temperature": temperature},
+                "inferenceConfig": {
+                    "max_new_tokens": max_tokens,
+                    "temperature": temperature,
+                },
             }
             if system_prompt:
                 body["system"] = [{"text": system_prompt}]
@@ -235,7 +239,9 @@ class BedrockClient:
         except Exception as e:
             if isinstance(e, BedrockError):
                 raise
-            raise BedrockInvocationError("Failed to decode or parse fallback response.") from None
+            raise BedrockInvocationError(
+                "Failed to decode or parse fallback response."
+            ) from None
 
     def invoke_model_sync(
         self,
@@ -279,7 +285,9 @@ class BedrockClient:
             error_msg = e.response.get("Error", {}).get("Message", "")
 
             if error_code in ("AccessDeniedException", "UnauthorizedException"):
-                raise BedrockAuthenticationError(f"Bedrock access denied: {error_code}") from None
+                raise BedrockAuthenticationError(
+                    f"Bedrock access denied: {error_code}"
+                ) from None
             elif error_code in ("ResourceNotFoundException", "ModelNotReadyException"):
                 raise BedrockModelAccessError(
                     f"Bedrock model '{self.model_id}' access failed or model not found."
@@ -304,22 +312,30 @@ class BedrockClient:
             ConnectTimeoutError,
             ReadTimeoutError,
         ):
-            raise BedrockInvocationError("Bedrock network connection or timeout error.") from None
+            raise BedrockInvocationError(
+                "Bedrock network connection or timeout error."
+            ) from None
 
         except (
             NoCredentialsError,
             PartialCredentialsError,
             CredentialRetrievalError,
         ):
-            raise BedrockAuthenticationError("AWS credentials missing or incomplete.") from None
+            raise BedrockAuthenticationError(
+                "AWS credentials missing or incomplete."
+            ) from None
 
         except BotoCoreError:
-            raise BedrockInvocationError("AWS SDK error during Bedrock invocation.") from None
+            raise BedrockInvocationError(
+                "AWS SDK error during Bedrock invocation."
+            ) from None
 
         except Exception as e:
             if isinstance(e, BedrockError):
                 raise
-            raise BedrockInvocationError(f"Unexpected error during Bedrock invocation: {type(e).__name__}") from None
+            raise BedrockInvocationError(
+                f"Unexpected error during Bedrock invocation: {type(e).__name__}"
+            ) from None
 
     async def invoke_model(
         self,
@@ -351,5 +367,3 @@ class BedrockClient:
         )
         formatted_prompt = prompt_template.format(claim=claim, evidence=evidence_str)
         return await self.invoke_model(prompt=formatted_prompt)
-
-
