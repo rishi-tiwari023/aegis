@@ -1,12 +1,12 @@
 import logging
-import time
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List
 
 from cachetools import TTLCache
 
+from app.core.config import settings
+
 try:
     import chromadb
-    from chromadb.config import Settings as ChromaSettings
 except ImportError:
     chromadb = None
 
@@ -16,8 +16,6 @@ class MockLangChainLLM:
     def invoke(self, prompt: str) -> str:
         return f"Generated response based on: {prompt[:50]}..."
 
-
-from app.core.config import settings
 
 logger = logging.getLogger(__name__)
 
