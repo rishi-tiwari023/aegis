@@ -1,10 +1,13 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
+import html2canvas from 'html2canvas'
+import jsPDF from 'jspdf'
 import {
   AlertTriangle,
   CheckCircle2,
   ChevronDown,
   CircleHelp,
   Clipboard,
+  Download,
   ExternalLink,
   FileSearch,
   RotateCcw,
@@ -86,21 +89,30 @@ function normalizeCounterNarrative(value) {
   return value.counter_narrative || value.counterNarrative || value.text || value.response || ''
 }
 
-function FactShieldReport({ result, sources }) {
-  const report = useMemo(() => {
-    const verdict = normalizeVerdict(getResultValue(result, ['verdict', 'label', 'status']))
-    const confidence = normalizeConfidence(getResultValue(result, ['confidence', 'score']))
-    const reasoning =
-      getResultValue(result, ['reasoning', 'explanation', 'summary']) ||
-      'Fact-Shield completed verification but did not return detailed reasoning.'
+function getFactShieldReport(result, sources) {
+  const verdict = normalizeVerdict(getResultValue(result, ['verdict', 'label', 'status']))
+  const confidence = normalizeConfidence(getResultValue(result, ['confidence', 'score']))
+  const reasoning =
+    getResultValue(result, ['reasoning', 'explanation', 'summary']) ||
+    'Fact-Shield completed verification but did not return detailed reasoning.'
 
-    return {
-      confidence,
-      reasoning,
-      sourcesCount: sources.length,
-      verdict,
-    }
-  }, [result, sources])
+  return {
+    confidence,
+    reasoning,
+    sourcesCount: sources.length,
+    verdict,
+  }
+}
+
+function countDetectedClaims(value) {
+  return value
+    .split(/(?:\n+|(?<=[.!?])\s+)/)
+    .map((item) => item.trim())
+    .filter((item) => item.length > 18).length
+}
+
+function FactShieldReport({ result, sources }) {
+  const report = useMemo(() => getFactShieldReport(result, sources), [result, sources])
 
   const config = verdictConfig[report.verdict]
   const Icon = config.icon
@@ -158,6 +170,12 @@ function FactShieldReport({ result, sources }) {
           </div>
         </div>
       </div>
+      {report.verdict === 'UNVERIFIED' && (
+        <div className="mt-5 rounded-lg border border-slate-200 bg-slate-50 p-4 text-sm leading-6 text-slate-700 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-300">
+          Insufficient evidence was found to support a confident verdict. Add more context,
+          narrow the claim, or retry when additional trusted sources are available.
+        </div>
+      )}
     </Card>
   )
 }
@@ -262,7 +280,7 @@ function EvidenceList({ sources }) {
   )
 }
 
-function CounterNarrativePanel({ initialCounterNarrative, onGenerate, result, sources }) {
+function CounterNarrativePanel({ initialCounterNarrative, onGenerate, onUpdate, result, sources }) {
   const [copied, setCopied] = useState(false)
   const [error, setError] = useState('')
   const [isLoading, setIsLoading] = useState(false)
@@ -275,7 +293,9 @@ function CounterNarrativePanel({ initialCounterNarrative, onGenerate, result, so
 
     try {
       const data = await onGenerate(nextTone)
-      setText(normalizeCounterNarrative(data))
+      const generatedText = normalizeCounterNarrative(data)
+      setText(generatedText)
+      onUpdate(generatedText)
     } catch (requestError) {
       setError(requestError.message)
     } finally {
@@ -343,6 +363,53 @@ function RawSources({ sources }) {
   )
 }
 
+function ExportReport({ counterNarrative, result, sources }) {
+  const report = getFactShieldReport(result, sources)
+  const config = verdictConfig[report.verdict]
+
+  return (
+    <div className="w-[794px] bg-white p-10 text-slate-950">
+      <p className="text-xs font-bold uppercase tracking-[0.2em] text-primary-700">AEGIS Fact-Shield</p>
+      <h1 className="mt-2 text-3xl font-bold">Verification Report</h1>
+      <div className="mt-6 rounded-lg border border-slate-200 p-5">
+        <p className="text-xs font-semibold uppercase text-slate-500">Verdict</p>
+        <p className="mt-2 text-2xl font-bold">{config.label}</p>
+        <p className="mt-2 text-sm">Confidence: {Math.round(report.confidence)}%</p>
+        <p className="mt-2 text-sm">Based on {report.sourcesCount} sources</p>
+      </div>
+      <div className="mt-6">
+        <h2 className="text-lg font-bold">Reasoning</h2>
+        <p className="mt-2 text-sm leading-6">{report.reasoning}</p>
+      </div>
+      {report.verdict === 'UNVERIFIED' && (
+        <div className="mt-6 rounded-lg border border-slate-200 bg-slate-50 p-4 text-sm">
+          Insufficient evidence was found to support a confident verdict.
+        </div>
+      )}
+      <div className="mt-6">
+        <h2 className="text-lg font-bold">Evidence</h2>
+        <div className="mt-3 space-y-3">
+          {sources.length === 0 && <p className="text-sm">No evidence sources returned.</p>}
+          {sources.map((source, index) => (
+            <div className="rounded-lg border border-slate-200 p-4" key={source.id}>
+              <p className="text-sm font-bold">
+                [{index + 1}] {source.name}
+              </p>
+              {source.url && <p className="mt-1 break-all text-xs text-primary-700">{source.url}</p>}
+              <p className="mt-2 text-sm leading-6">{source.snippet}</p>
+              <p className="mt-2 text-xs text-slate-500">Relevance: {Math.round(source.score)}%</p>
+            </div>
+          ))}
+        </div>
+      </div>
+      <div className="mt-6">
+        <h2 className="text-lg font-bold">Counter-Narrative</h2>
+        <p className="mt-2 text-sm leading-6">{counterNarrative || 'No counter-narrative generated.'}</p>
+      </div>
+    </div>
+  )
+}
+
 function renderCitations(text, sources) {
   const parts = String(text).split(/(\[\d+\])/g)
 
@@ -374,10 +441,13 @@ function renderCitations(text, sources) {
 
 function VerifyTabs({ claim, context, result }) {
   const [activeTab, setActiveTab] = useState('report')
-  const sources = useMemo(() => normalizeSources(result), [result])
-  const initialCounterNarrative = normalizeCounterNarrative(
-    getResultValue(result, ['counter_narrative', 'counterNarrative', 'rebuttal']),
+  const [counterNarrative, setCounterNarrative] = useState(
+    normalizeCounterNarrative(getResultValue(result, ['counter_narrative', 'counterNarrative', 'rebuttal'])),
   )
+  const [isExporting, setIsExporting] = useState(false)
+  const exportRef = useRef(null)
+  const sources = useMemo(() => normalizeSources(result), [result])
+  const initialCounterNarrative = counterNarrative
 
   const tabs = [
     { id: 'report', label: 'Verification Report' },
@@ -385,24 +455,67 @@ function VerifyTabs({ claim, context, result }) {
     { id: 'raw', label: 'Raw Sources' },
   ]
 
+  async function handleExportPdf() {
+    if (!exportRef.current) {
+      return
+    }
+
+    setIsExporting(true)
+
+    try {
+      const canvas = await html2canvas(exportRef.current, {
+        backgroundColor: '#ffffff',
+        scale: 2,
+      })
+      const imageData = canvas.toDataURL('image/png')
+      const pdf = new jsPDF('p', 'mm', 'a4')
+      const pageWidth = pdf.internal.pageSize.getWidth()
+      const pageHeight = pdf.internal.pageSize.getHeight()
+      const imageWidth = pageWidth
+      const imageHeight = (canvas.height * imageWidth) / canvas.width
+      let heightLeft = imageHeight
+      let position = 0
+
+      pdf.addImage(imageData, 'PNG', 0, position, imageWidth, imageHeight)
+      heightLeft -= pageHeight
+
+      while (heightLeft > 0) {
+        position = heightLeft - imageHeight
+        pdf.addPage()
+        pdf.addImage(imageData, 'PNG', 0, position, imageWidth, imageHeight)
+        heightLeft -= pageHeight
+      }
+
+      pdf.save('aegis-fact-shield-report.pdf')
+    } finally {
+      setIsExporting(false)
+    }
+  }
+
   return (
     <div className="space-y-5">
-      <div className="flex gap-2 overflow-x-auto rounded-lg border border-slate-200 bg-white p-1 dark:border-slate-800 dark:bg-slate-900">
-        {tabs.map((tab) => (
-          <button
-            className={classNames(
-              'whitespace-nowrap rounded-md px-4 py-2 text-sm font-semibold transition',
-              activeTab === tab.id
-                ? 'bg-primary-600 text-white'
-                : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800',
-            )}
-            key={tab.id}
-            onClick={() => setActiveTab(tab.id)}
-            type="button"
-          >
-            {tab.label}
-          </button>
-        ))}
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex gap-2 overflow-x-auto rounded-lg border border-slate-200 bg-white p-1 dark:border-slate-800 dark:bg-slate-900">
+          {tabs.map((tab) => (
+            <button
+              className={classNames(
+                'whitespace-nowrap rounded-md px-4 py-2 text-sm font-semibold transition',
+                activeTab === tab.id
+                  ? 'bg-primary-600 text-white'
+                  : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800',
+              )}
+              key={tab.id}
+              onClick={() => setActiveTab(tab.id)}
+              type="button"
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+        <Button disabled={isExporting} loading={isExporting} onClick={handleExportPdf} variant="secondary">
+          <Download size={17} />
+          Export as PDF
+        </Button>
       </div>
 
       {activeTab === 'report' && (
@@ -416,11 +529,17 @@ function VerifyTabs({ claim, context, result }) {
           initialCounterNarrative={initialCounterNarrative}
           key={`${claim}-${initialCounterNarrative}`}
           onGenerate={(tone) => generateCounterNarrative(claim, tone, context)}
+          onUpdate={setCounterNarrative}
           result={result}
           sources={sources}
         />
       )}
       {activeTab === 'raw' && <RawSources sources={sources} />}
+      <div className="fixed -left-[9999px] top-0">
+        <div ref={exportRef}>
+          <ExportReport counterNarrative={counterNarrative} result={result} sources={sources} />
+        </div>
+      </div>
     </div>
   )
 }
@@ -434,6 +553,8 @@ function VerifyPage() {
   const [result, setResult] = useState(null)
 
   const canVerify = claim.trim().length > 0 && !isLoading
+  const detectedClaimCount = countDetectedClaims(claim)
+  const hasMultipleClaims = detectedClaimCount > 1
 
   async function runVerification(event) {
     event?.preventDefault()
@@ -486,6 +607,15 @@ function VerifyPage() {
             rows={5}
             value={claim}
           />
+          {hasMultipleClaims && (
+            <div className="flex items-start gap-3 rounded-lg border border-warning-100 bg-warning-50 p-4 text-sm text-warning-700 dark:border-warning-700/40 dark:bg-warning-950 dark:text-warning-100">
+              <AlertTriangle className="mt-0.5 size-4 shrink-0" />
+              <p>
+                Multiple claims detected. Verify one claim at a time for the clearest verdict,
+                or split the text into separate checks.
+              </p>
+            </div>
+          )}
 
           <div className="rounded-lg border border-slate-200 dark:border-slate-800">
             <button
