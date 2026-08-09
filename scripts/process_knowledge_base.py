@@ -40,15 +40,8 @@ def clean_text(value: str) -> str:
 
 
 def clean_evidence(value: str) -> str:
-    value = clean_text(value)
-
-    if "Claim:" in value:
-        value = value.split("Claim:", 1)[1]
-
-    if "Sources" in value:
-        value = value.split("Sources", 1)[0]
-
-    return value.strip()[:12000]
+    """Normalize evidence without truncating the article."""
+    return clean_text(value).strip()
 
 
 def normalize_record(record: dict) -> dict:
