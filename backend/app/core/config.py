@@ -54,6 +54,21 @@ class Settings(BaseSettings):
         os.getenv("MODEL_INFERENCE_TIMEOUT", "30.0")
     )
 
+    # Connectors Setup
+    TELEGRAM_API_ID: int = int(os.getenv("TELEGRAM_API_ID", "0"))
+    TELEGRAM_API_HASH: str = os.getenv("TELEGRAM_API_HASH", "")
+    TELEGRAM_CHANNELS: str = os.getenv("TELEGRAM_CHANNELS", "")
+
+    TWITTER_BEARER_TOKEN: str = os.getenv("TWITTER_BEARER_TOKEN", "")
+    TWITTER_KEYWORDS: str = os.getenv("TWITTER_KEYWORDS", "")
+
+    IMAP_HOST: str = os.getenv("IMAP_HOST", "")
+    IMAP_PORT: int = int(os.getenv("IMAP_PORT", "993"))
+    IMAP_USER: str = os.getenv("IMAP_USER", "")
+    IMAP_PASSWORD: str = os.getenv("IMAP_PASSWORD", "")
+
+    ENABLED_CONNECTORS: str = os.getenv("ENABLED_CONNECTORS", "")
+
     model_config = SettingsConfigDict(
         env_file=".env", case_sensitive=True, extra="ignore"
     )

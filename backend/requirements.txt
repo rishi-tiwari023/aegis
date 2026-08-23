@@ -21,3 +21,6 @@ langchain-core>=0.1.30
 langchain-google-genai>=0.0.9
 langchain-anthropic>=0.1.4
 langchain-openai>=0.0.8
+telethon>=1.33.0
+tweepy>=4.14.0
+aioimaplib>=1.0.1
