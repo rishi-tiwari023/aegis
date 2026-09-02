@@ -11,7 +11,6 @@ router = APIRouter()
 
 
 async def mock_verify_logic(claim: str) -> Dict:
-    # Mock LLM processing time
     await asyncio.sleep(2)
     return {
         "verdict": "PARTIALLY_TRUE",

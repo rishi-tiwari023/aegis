@@ -8,6 +8,14 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 load_dotenv()
 
 
+def parse_int(val: str, default: int) -> int:
+    return int(val) if val and val.strip() else default
+
+
+def parse_float(val: str, default: float) -> float:
+    return float(val) if val and val.strip() else default
+
+
 class Settings(BaseSettings):
     PROJECT_NAME: str = os.getenv("PROJECT_NAME", "Aegis Backend")
     API_V1_STR: str = os.getenv("API_V1_STR", "/api/v1")
@@ -27,8 +35,8 @@ class Settings(BaseSettings):
     # JWT Authentication
     SECRET_KEY: str = os.getenv("SECRET_KEY")
     ALGORITHM: str = os.getenv("ALGORITHM")
-    ACCESS_TOKEN_EXPIRE_MINUTES: int = int(
-        os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES", "11520")
+    ACCESS_TOKEN_EXPIRE_MINUTES: int = parse_int(
+        os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES", ""), 11520
     )
 
     # MongoDB Setup
@@ -37,7 +45,7 @@ class Settings(BaseSettings):
 
     # ChromaDB Setup
     CHROMADB_HOST: str = os.getenv("CHROMADB_HOST")
-    CHROMADB_PORT: int = int(os.getenv("CHROMADB_PORT", "8000"))
+    CHROMADB_PORT: int = parse_int(os.getenv("CHROMADB_PORT", ""), 8000)
     CHROMADB_COLLECTION_NAME: str = os.getenv(
         "CHROMADB_COLLECTION_NAME", "fact_checking"
     )
@@ -50,12 +58,12 @@ class Settings(BaseSettings):
     # Model Setup
     MODEL_DIR: str = os.getenv("MODEL_DIR", "models")
     MODEL_DEFAULT_VERSION: str = os.getenv("MODEL_DEFAULT_VERSION", "v1")
-    MODEL_INFERENCE_TIMEOUT: float = float(
-        os.getenv("MODEL_INFERENCE_TIMEOUT", "30.0")
+    MODEL_INFERENCE_TIMEOUT: float = parse_float(
+        os.getenv("MODEL_INFERENCE_TIMEOUT", ""), 30.0
     )
 
     # Connectors Setup
-    TELEGRAM_API_ID: int = int(os.getenv("TELEGRAM_API_ID", "0"))
+    TELEGRAM_API_ID: int = parse_int(os.getenv("TELEGRAM_API_ID", ""), 0)
     TELEGRAM_API_HASH: str = os.getenv("TELEGRAM_API_HASH", "")
     TELEGRAM_CHANNELS: str = os.getenv("TELEGRAM_CHANNELS", "")
 
@@ -63,7 +71,7 @@ class Settings(BaseSettings):
     TWITTER_KEYWORDS: str = os.getenv("TWITTER_KEYWORDS", "")
 
     IMAP_HOST: str = os.getenv("IMAP_HOST", "")
-    IMAP_PORT: int = int(os.getenv("IMAP_PORT", "993"))
+    IMAP_PORT: int = parse_int(os.getenv("IMAP_PORT", ""), 993)
     IMAP_USER: str = os.getenv("IMAP_USER", "")
     IMAP_PASSWORD: str = os.getenv("IMAP_PASSWORD", "")
 
