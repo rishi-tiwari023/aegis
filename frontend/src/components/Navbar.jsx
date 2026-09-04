@@ -9,9 +9,9 @@ function Navbar({ isDarkMode, items, onOpenMenu, onToggleDarkMode }) {
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-4">
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.2em] text-accent-700 dark:text-accent-300">
-            Foundation
+            AEGIS Platform
           </p>
-          <h2 className="text-xl font-bold">Frontend Boilerplate</h2>
+          <h2 className="text-xl font-bold">Threat Intelligence</h2>
         </div>
 
         <nav className="hidden items-center gap-1 md:flex lg:hidden">
@@ -34,7 +34,7 @@ function Navbar({ isDarkMode, items, onOpenMenu, onToggleDarkMode }) {
         </nav>
 
         <div className="flex items-center gap-2">
-          <Badge variant="success">Phase 0</Badge>
+          <Badge variant="primary">AEGIS</Badge>
           <Button
             aria-label="Toggle dark mode"
             className="size-10 px-0 py-0"

@@ -1,6 +1,7 @@
 import { Activity, X } from 'lucide-react'
 import { NavLink } from 'react-router-dom'
 import { classNames } from '../utils/classNames.js'
+import { useAlertStore } from '../hooks/useAlertStore.jsx'
 import Button from './Button.jsx'
 
 function Brand({ compact = false }) {
@@ -17,31 +18,59 @@ function Brand({ compact = false }) {
   )
 }
 
+function NavBadge({ count, compact }) {
+  if (!count) return null
+  return (
+    <span
+      className={classNames(
+        'inline-flex items-center justify-center rounded-full bg-danger-600 text-white',
+        compact
+          ? 'absolute -right-1 -top-1 size-4 text-[9px] font-bold lg:static lg:ml-auto lg:size-auto lg:rounded-md lg:px-1.5 lg:py-0.5 lg:text-[10px]'
+          : 'ml-auto min-w-[1.25rem] rounded-md px-1.5 py-0.5 text-[10px] font-bold',
+      )}
+      aria-label={`${count} unacknowledged critical alert${count === 1 ? '' : 's'}`}
+    >
+      {count > 99 ? '99+' : count}
+    </span>
+  )
+}
+
 function SidebarContent({ compact = false, items, onNavigate, showBrand = true }) {
+  const { clearBadge, criticalCount } = useAlertStore()
+
   return (
     <>
       {showBrand && <Brand compact={compact} />}
       <nav className="space-y-1">
-        {items.map((item) => (
-          <NavLink
-            key={item.to}
-            onClick={onNavigate}
-            to={item.to}
-            className={({ isActive }) =>
-              [
-                'flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition',
-                compact && 'justify-center px-0 lg:justify-start lg:px-3',
-                isActive
-                  ? 'bg-primary-50 text-primary-700 dark:bg-primary-950 dark:text-primary-200'
-                  : 'text-slate-600 hover:bg-slate-100 hover:text-slate-950 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white',
-              ].join(' ')
-            }
-            title={compact ? item.label : undefined}
-          >
-            <item.icon className="shrink-0" size={18} />
-            <span className={classNames(compact && 'sr-only lg:not-sr-only')}>{item.label}</span>
-          </NavLink>
-        ))}
+        {items.map((item) => {
+          const isMonitor = item.to === '/monitor'
+          const badgeCount = isMonitor ? criticalCount : 0
+
+          return (
+            <NavLink
+              key={item.to}
+              onClick={() => {
+                if (isMonitor) clearBadge()
+                if (onNavigate) onNavigate()
+              }}
+              to={item.to}
+              className={({ isActive }) =>
+                [
+                  'relative flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition',
+                  compact && 'justify-center px-0 lg:justify-start lg:px-3',
+                  isActive
+                    ? 'bg-primary-50 text-primary-700 dark:bg-primary-950 dark:text-primary-200'
+                    : 'text-slate-600 hover:bg-slate-100 hover:text-slate-950 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white',
+                ].join(' ')
+              }
+              title={compact ? item.label : undefined}
+            >
+              <item.icon className="shrink-0" size={18} />
+              <span className={classNames(compact && 'sr-only lg:not-sr-only')}>{item.label}</span>
+              <NavBadge count={badgeCount} compact={compact} />
+            </NavLink>
+          )
+        })}
       </nav>
     </>
   )
