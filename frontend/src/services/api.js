@@ -42,4 +42,18 @@ export function generateCounterNarrative(claim, tone = 'Neutral', context = '') 
     .then((response) => response.data)
 }
 
+export function getAgentStatus() {
+  return api.get('/api/v1/agents/status').then((response) => response.data)
+}
+
+export function controlAgent(agentId, action) {
+  return api
+    .post(`/api/v1/agents/${action}`, { agent_id: agentId })
+    .then((response) => response.data)
+}
+
+export function getHealth() {
+  return api.get('/api/v1/health').then((response) => response.data)
+}
+
 export default api
