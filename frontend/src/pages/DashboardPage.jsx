@@ -1,25 +1,23 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
 import {
   Activity,
   AlertTriangle,
   ArrowDownRight,
+  ArrowRight,
   ArrowUpRight,
   AtSign,
+  Bell,
   CheckCircle2,
   ChevronDown,
   Clock,
   ExternalLink,
-  Flame,
   Gauge,
   Globe,
   Mail,
   RefreshCw,
   Send,
   ShieldAlert,
-  ShieldCheck,
-  TrendingDown,
-  TrendingUp,
-  Wifi,
   WifiOff,
   Zap,
 } from 'lucide-react'
@@ -36,7 +34,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts'
-import { Badge, Button, Card, Modal, Spinner } from '../components/index.js'
+import { Badge, Button, Card, Modal } from '../components/index.js'
 import { useAlertStore } from '../hooks/useAlertStore.jsx'
 import { getDashboardStats, getDashboardThreats, getDashboardTrends } from '../services/api.js'
 import { classNames } from '../utils/classNames.js'
@@ -411,6 +409,7 @@ function DashboardPage() {
   const [granularity, setGranularity] = useState('hourly') // hourly, daily, weekly
   const [trendView, setTrendView] = useState('total') // total, severity, source
   const [feedFilter, setFeedFilter] = useState('all') // all, high, escalated
+  const [acknowledgedAlerts, setAcknowledgedAlerts] = useState(new Set())
 
   const { pushCritical } = useAlertStore()
   const wsRef = useRef(null)
@@ -575,14 +574,19 @@ function DashboardPage() {
   // 3. Computed Aggregate Statistics
   // -------------------------------------------------------------------------
 
+  const activeThreats = useMemo(() => threats.filter((t) => t.status !== 'dismissed'), [threats])
+
   const stats = useMemo(() => {
-    const totalThreats = threats.length * 14 + 112
-    const totalScoreSum = threats.reduce((acc, t) => acc + (t.risk_score <= 1 ? t.risk_score * 100 : t.risk_score), 0)
-    const avgScore = threats.length > 0 ? Math.round(totalScoreSum / threats.length) : 74
-    const threatsPerHour = Math.max(12, Math.round(threats.length * 3.4))
-    const activeAlerts = threats.filter(
+    const totalThreats = activeThreats.length
+    const totalScoreSum = activeThreats.reduce(
+      (acc, t) => acc + (t.risk_score <= 1 ? t.risk_score * 100 : t.risk_score),
+      0,
+    )
+    const avgScore = activeThreats.length > 0 ? Math.round(totalScoreSum / activeThreats.length) : 0
+    const threatsPerHour = activeThreats.length > 0 ? Math.max(4, Math.round(activeThreats.length * 2.8)) : 0
+    const activeAlerts = activeThreats.filter(
       (t) => (t.risk_score >= 0.7 || t.status === 'escalated') && t.status !== 'dismissed',
-    ).length + 4
+    ).length
 
     return {
       activeAlerts,
@@ -590,7 +594,7 @@ function DashboardPage() {
       threatsPerHour,
       totalThreats,
     }
-  }, [threats])
+  }, [activeThreats])
 
   // -------------------------------------------------------------------------
   // 4. Computed Risk Distribution Data (Recharts Pie)
@@ -602,7 +606,7 @@ function DashboardPage() {
     let high = 0
     let critical = 0
 
-    threats.forEach((t) => {
+    activeThreats.forEach((t) => {
       const cat = getRiskCategory(t.risk_score).category
       if (cat === 'CRITICAL') critical++
       else if (cat === 'HIGH') high++
@@ -610,15 +614,15 @@ function DashboardPage() {
       else low++
     })
 
-    const total = threats.length || 1
+    const total = activeThreats.length || 1
 
     return [
-      { name: 'Low', value: low || 12, percent: Math.round(((low || 12) / total) * 100), color: RISK_COLORS.LOW },
-      { name: 'Medium', value: medium || 28, percent: Math.round(((medium || 28) / total) * 100), color: RISK_COLORS.MEDIUM },
-      { name: 'High', value: high || 34, percent: Math.round(((high || 34) / total) * 100), color: RISK_COLORS.HIGH },
-      { name: 'Critical', value: critical || 18, percent: Math.round(((critical || 18) / total) * 100), color: RISK_COLORS.CRITICAL },
+      { name: 'LOW', value: low, percent: Math.round((low / total) * 100), color: RISK_COLORS.LOW },
+      { name: 'MEDIUM', value: medium, percent: Math.round((medium / total) * 100), color: RISK_COLORS.MEDIUM },
+      { name: 'HIGH', value: high, percent: Math.round((high / total) * 100), color: RISK_COLORS.HIGH },
+      { name: 'CRITICAL', value: critical, percent: Math.round((critical / total) * 100), color: RISK_COLORS.CRITICAL },
     ]
-  }, [threats])
+  }, [activeThreats])
 
   // -------------------------------------------------------------------------
   // 5. Computed Temporal Trend Data (Recharts Area)
@@ -676,14 +680,41 @@ function DashboardPage() {
   }
 
   const filteredThreats = useMemo(() => {
+    const visibleThreats = threats.filter((t) => t.status !== 'dismissed')
+
     if (feedFilter === 'high') {
-      return threats.filter((t) => t.risk_score >= 0.7)
+      return visibleThreats.filter((t) => t.risk_score >= 0.7)
     }
     if (feedFilter === 'escalated') {
-      return threats.filter((t) => t.status === 'escalated')
+      return visibleThreats.filter((t) => t.status === 'escalated')
     }
-    return threats
+    return visibleThreats
   }, [feedFilter, threats])
+
+  // -------------------------------------------------------------------------
+  // 7. Recent Critical Alerts (Top-5 for alert panel)
+  // -------------------------------------------------------------------------
+
+  const recentCriticalAlerts = useMemo(() => {
+    return threats
+      .filter(
+        (t) =>
+          t.risk_score >= 0.7 &&
+          t.status !== 'dismissed' &&
+          !acknowledgedAlerts.has(t.id),
+      )
+      .sort((a, b) => b.risk_score - a.risk_score)
+      .slice(0, 5)
+  }, [threats, acknowledgedAlerts])
+
+  function handleAcknowledgeAlert(alertId) {
+    setAcknowledgedAlerts((prev) => {
+      const next = new Set(prev)
+      next.add(alertId)
+      return next
+    })
+    setThreats((prev) => prev.map((t) => (t.id === alertId ? { ...t, status: 'dismissed' } : t)))
+  }
 
   // -------------------------------------------------------------------------
   // Render
@@ -991,9 +1022,13 @@ function DashboardPage() {
               <ResponsiveContainer height="100%" width="100%">
                 <PieChart>
                   <Pie
+                    animationBegin={200}
+                    animationDuration={800}
+                    animationEasing="ease-out"
                     data={riskDistributionData}
                     dataKey="value"
                     innerRadius={70}
+                    isAnimationActive={true}
                     nameKey="name"
                     outerRadius={100}
                     paddingAngle={4}
@@ -1238,6 +1273,93 @@ function DashboardPage() {
               )}
             </AreaChart>
           </ResponsiveContainer>
+        </div>
+      </Card>
+
+      <Card className="w-full">
+        <div className="flex flex-col gap-3 border-b border-slate-200 pb-4 sm:flex-row sm:items-center sm:justify-between dark:border-slate-800">
+          <div className="flex items-center gap-2">
+            <div className="grid size-8 place-items-center rounded-lg bg-danger-50 text-danger-600 dark:bg-danger-950 dark:text-danger-300">
+              <Bell size={16} />
+            </div>
+            <div>
+              <h2 className="text-lg font-bold">Recent Alerts</h2>
+              <p className="text-xs text-slate-500 dark:text-slate-400">Top 5 critical incidents requiring review</p>
+            </div>
+          </div>
+
+          <Link
+            className="inline-flex items-center gap-1.5 text-sm font-semibold text-primary-600 transition hover:text-primary-700 dark:text-primary-400 dark:hover:text-primary-300"
+            to="/monitor"
+          >
+            View All Alerts
+            <ArrowRight size={15} />
+          </Link>
+        </div>
+
+        <div className="mt-5 space-y-3">
+          {recentCriticalAlerts.length === 0 ? (
+            <div className="rounded-lg border border-dashed border-slate-300 bg-slate-50 p-5 text-center text-sm text-slate-500 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-400">
+              No critical alerts require acknowledgment.
+            </div>
+          ) : (
+            recentCriticalAlerts.map((alert) => {
+              const risk = getRiskCategory(alert.risk_score)
+              const source = getSourceMeta(alert.source)
+              const SourceIcon = source.icon
+
+              return (
+                <div
+                  className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-950/60 sm:flex-row sm:items-center sm:justify-between"
+                  key={alert.id}
+                >
+                  <div className="flex flex-1 items-start gap-3 min-w-0">
+                    <span
+                      className={classNames(
+                        'inline-grid size-9 shrink-0 place-items-center rounded-lg border',
+                        source.badgeColor,
+                      )}
+                    >
+                      <SourceIcon size={16} />
+                    </span>
+
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Badge variant={risk.variant}>{risk.category}</Badge>
+                        <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                          {alert.id}
+                        </span>
+                      </div>
+                      <p className="mt-2 text-sm leading-6 text-slate-700 dark:text-slate-300 line-clamp-2">
+                        {alert.content}
+                      </p>
+                      <div className="mt-2 flex items-center gap-2 text-[11px] text-slate-500 dark:text-slate-400">
+                        <Clock size={12} />
+                        {formatRelativeTime(alert.created_at)}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2 sm:self-center">
+                    <Button
+                      className="text-xs px-2.5 py-1.5"
+                      onClick={() => handleAcknowledgeAlert(alert.id)}
+                      variant="secondary"
+                    >
+                      Acknowledge
+                    </Button>
+                    <Button
+                      className="text-xs px-2.5 py-1.5"
+                      onClick={() => setSelectedThreatModal(alert)}
+                      variant="ghost"
+                    >
+                      View Details
+                    </Button>
+                  </div>
+                </div>
+              )
+            })
+          )}
         </div>
       </Card>
 
