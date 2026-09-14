@@ -6,6 +6,7 @@ from jose import JWTError, jwt
 from app.core.config import settings
 from app.db.mongodb import get_database
 from app.models.user import UserInDB
+from app.services.rag_service import RAGService
 
 oauth2_scheme = OAuth2PasswordBearer(
     tokenUrl=f"{settings.API_V1_STR}/auth/login"
@@ -35,3 +36,10 @@ async def get_current_user(token: str = Depends(oauth2_scheme)) -> UserInDB:
 
     user_dict["_id"] = str(user_dict["_id"])
     return UserInDB(**user_dict)
+
+
+_rag_service_instance = RAGService()
+
+
+def get_rag_service() -> RAGService:
+    return _rag_service_instance
