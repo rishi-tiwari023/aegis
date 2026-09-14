@@ -24,3 +24,5 @@ langchain-openai>=0.0.8
 telethon>=1.33.0
 tweepy>=4.14.0
 aioimaplib>=1.0.1
+torch>=2.0.0
+sentence-transformers>=2.2.2

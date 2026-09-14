@@ -1,0 +1,9 @@
+{
+  "common_synonyms": {
+    "fake": ["disinformation", "misleading", "synthetic", "fabricated"],
+    "bot": ["automated account", "sybil", "agent"],
+    "hack": ["breach", "unauthorized access", "compromise"],
+    "virus": ["malware", "threat", "payload"],
+    "election": ["vote", "ballot", "campaign"]
+  }
+}

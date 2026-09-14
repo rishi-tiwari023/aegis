@@ -37,7 +37,6 @@ class DeBERTaClassifier:
         """
         try:
             from transformers import AutoTokenizer, AutoModelForSequenceClassification
-            import torch
 
             logger.info(f"Loading DeBERTa model from {self.model_name_or_path}...")
             self.tokenizer = AutoTokenizer.from_pretrained(self.model_name_or_path)
@@ -81,7 +80,7 @@ class DeBERTaClassifier:
                 return {
                     "label": label,
                     "probability": round(ai_prob, 4),
-                    "risk_score": round(ai_prob, 4)
+                    "risk_score": round(ai_prob * 100, 2)
                 }
             except Exception as e:
                 logger.error(f"Inference error in DeBERTa model: {e}")
@@ -99,7 +98,7 @@ class DeBERTaClassifier:
         return {
             "label": label,
             "probability": round(simulated_score, 4),
-            "risk_score": round(simulated_score, 4)
+            "risk_score": round(simulated_score * 100, 2)
         }
 
     def predict_batch(self, texts: List[str]) -> List[Dict[str, Union[float, str]]]:
