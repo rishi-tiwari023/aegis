@@ -1,9 +1,9 @@
 # Comprehensive Model Evaluation & Ablation Study Report
-## AEGIS — Classifier Performance, Feature Ablation & Generalization
+## AEGIS: Classifier Performance, Feature Ablation & Generalization
 
-**Author / Lead:** Member 4 — Akhil Pandey  
-**Co-author:** Member 2 — Aditya Pratap Singh  
-**Phase:** Phase 5 — Testing, Documentation & Submission  
+**Author / Lead:** Member 4 - Akhil Pandey  
+**Co-author:** Member 2 - Aditya Pratap Singh  
+**Phase:** Phase 5 - Testing, Documentation & Submission  
 **Date:** September 12, 2026  
 
 ---
