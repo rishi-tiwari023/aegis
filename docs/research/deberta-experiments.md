@@ -1,9 +1,9 @@
 # DeBERTa-v3 Classifier Fine-Tuning & Hyperparameter Search Report
-## AEGIS — AI-Generated Text Detection Core
+## AEGIS: AI-Generated Text Detection Core
 
-**Author / Lead:** Member 4 — Akhil Pandey  
-**Co-worker:** Member 2 — Aditya Pratap Singh  
-**Phase:** Phase 1 — Detection Core  
+**Author / Lead:** Member 4 - Akhil Pandey  
+**Co-worker:** Member 2 - Aditya Pratap Singh  
+**Phase:** Phase 1 - Detection Core  
 **Date:** June 20, 2026  
 
 ---
