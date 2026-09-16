@@ -1,0 +1,5 @@
+D:/Projects/Aegis/aegis/ml/data/train/deepfake_text/*.csv filter=lfs diff=lfs merge=lfs -text
+ml/data/train/**/*.csv filter=lfs diff=lfs merge=lfs -text
+ml/data/train/**/*.jsonl filter=lfs diff=lfs merge=lfs -text
+ml/data/train/**/*.parquet filter=lfs diff=lfs merge=lfs -text
+ml/data/llms/*.jsonl filter=lfs diff=lfs merge=lfs -text
