@@ -1,6 +1,5 @@
 """
 RAG Query Preprocessing & Claim Extraction Module
-Phase 2 Task 1 deliverable by Member 4 (Akhil Pandey)
 
 Handles input normalization, query expansion, and claim decomposition
 prior to vector database retrieval.
