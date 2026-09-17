@@ -1,6 +1,5 @@
 """
 Fact-Shield Report Generator
-Phase 2 Task 2 deliverable by Member 4 (Akhil Pandey)
 
 Generates structured fact-checking reports based on retrieved evidence chunks,
 assigning verdicts (TRUE, FALSE, PARTIALLY_TRUE, UNVERIFIED) and confidence scores.
@@ -52,7 +51,7 @@ class FactShieldReportGenerator:
             }
 
         # Analyze evidence stances & relevance
-        supporting = [e for e in evidence_list if e.get("stance") == "SUPPORTS" or e.get("relevance_score", 0) > 0.8]
+        supporting = [e for e in evidence_list if e.get("stance") == "SUPPORTS" or (e.get("stance") != "REFUTES" and e.get("relevance_score", 0) > 0.8)]
         refuting = [e for e in evidence_list if e.get("stance") == "REFUTES"]
         
         # Calculate verdict and confidence
