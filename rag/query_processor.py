@@ -16,15 +16,13 @@ class QueryProcessor:
     """
 
     def __init__(self):
-        import json
-        import os
-        config_path = os.path.join(os.path.dirname(__file__), 'config.json')
-        try:
-            with open(config_path, 'r') as f:
-                config = json.load(f)
-                self.common_synonyms = config.get("common_synonyms", {})
-        except FileNotFoundError:
-            self.common_synonyms = {}
+        self.common_synonyms = {
+            "fake": ["disinformation", "misleading", "synthetic", "fabricated"],
+            "bot": ["automated account", "sybil", "agent"],
+            "hack": ["breach", "unauthorized access", "compromise"],
+            "virus": ["malware", "threat", "payload"],
+            "election": ["vote", "ballot", "campaign"]
+        }
 
     def clean_query(self, query: str) -> str:
         """Normalizes whitespace and removes unwanted control characters."""
@@ -65,9 +63,8 @@ class QueryProcessor:
         if not cleaned:
             return []
 
-        # Split on sentence boundaries (avoiding common abbreviations)
-        # TODO: Consider a robust tokenizer like nltk or spaCy eventually
-        raw_sentences = re.split(r'(?<!\b\w\.\w.)(?<!\b[A-Z][a-z]\.)(?<=\.|\?|\!)\s+', cleaned)
+        # Split on sentence boundaries
+        raw_sentences = re.split(r'(?<=[.!?])\s+', cleaned)
         claims = []
 
         for stmt in raw_sentences:
