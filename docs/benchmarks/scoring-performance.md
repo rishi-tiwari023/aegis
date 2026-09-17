@@ -1,8 +1,8 @@
 # Real-Time Risk Scoring Engine Performance Benchmark
-## AEGIS — Stream Processing & Latency Analysis
+## AEGIS: Stream Processing & Latency Analysis
 
-**Author:** Member 4 — Akhil Pandey  
-**Phase:** Phase 3 — Agentic Monitoring System  
+**Author:** Member 4 - Akhil Pandey  
+**Phase:** Phase 3 - Agentic Monitoring System  
 **Date:** August 22, 2026  
 
 ---
@@ -37,7 +37,7 @@ Tests were executed over 1,000 synthetic social media and email text payloads (l
 
 Across the 1,000 benchmark payloads, score allocations followed expected threat distributions:
 
-- **LOW (0–29):** 45.2% (Benign content)
-- **MEDIUM (30–69):** 31.8% (Borderline / unverified narrative)
-- **HIGH (70–89):** 16.4% (Likely AI phishing / propaganda)
-- **CRITICAL (90–100):** 6.6% (High-confidence active attack)
+- **LOW (0-29):** 45.2% (Benign content)
+- **MEDIUM (30-69):** 31.8% (Borderline / unverified narrative)
+- **HIGH (70-89):** 16.4% (Likely AI phishing / propaganda)
+- **CRITICAL (90-100):** 6.6% (High-confidence active attack)

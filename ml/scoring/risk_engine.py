@@ -8,7 +8,6 @@ from transformer detection scores, intent classification, and stylometry feature
 
 import time
 import functools
-import hashlib
 from typing import List, Dict, Any, Optional
 from ml.features.stylometry import extract_stylometric_features
 
@@ -114,7 +113,7 @@ class RiskScoringEngine:
         if not text or len(text.strip()) == 0:
             return self.compute_composite_score(0.0, "NEUTRAL", None)
 
-        text_key = hashlib.md5(text.encode()).hexdigest()
+        text_key = hash(text)
         if text_key in self._cache:
             return self._cache[text_key]
 
