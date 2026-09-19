@@ -7,6 +7,7 @@ from app.api.ws.connection_manager import manager
 
 logger = logging.getLogger(__name__)
 
+
 class AlertEngine:
     @staticmethod
     def determine_severity(risk_score: int) -> str:
@@ -38,7 +39,7 @@ class AlertEngine:
         risk_score = event.get("risk_score", 0)
         severity = AlertEngine.determine_severity(risk_score)
         actions = AlertEngine.get_recommended_actions(severity)
-        
+
         event_data = {
             "threat_id": event.get("id"),
             "severity": severity,
@@ -48,7 +49,9 @@ class AlertEngine:
             "source": event.get("source"),
         }
 
-        logger.info(f"Processing threat event with severity {severity}: {event_data}")
+        logger.info(
+            f"Processing threat event with severity {severity}: {event_data}"
+        )
 
         if severity in ["MEDIUM", "HIGH", "CRITICAL"]:
             await manager.broadcast_alert(event_data)
@@ -58,9 +61,10 @@ class AlertEngine:
         if severity in ["HIGH", "CRITICAL"]:
             # Trigger email alert
             # In a real scenario, email destination might be retrieved from a user db or config
-            admin_email = "admin@aegis.local" 
+            admin_email = "admin@aegis.local"
             subject = f"[{severity}] Aegis Threat Alert"
             content = f"A {severity} threat was detected.\n\nRisk Score: {risk_score}\nSource: {event.get('source')}\nContent: {event.get('content')}\n\nRecommended Actions: {', '.join(actions)}"
             await email_service.send_alert_email(admin_email, subject, content)
+
 
 alert_engine = AlertEngine()

@@ -4,6 +4,7 @@ from fastapi import WebSocket
 
 logger = logging.getLogger(__name__)
 
+
 class ConnectionManager:
     def __init__(self):
         self.active_connections: List[WebSocket] = []
@@ -12,15 +13,24 @@ class ConnectionManager:
     async def connect(self, websocket: WebSocket, filters: List[str] = None):
         await websocket.accept()
         self.active_connections.append(websocket)
-        self.subscriptions[websocket] = filters or ["CRITICAL", "HIGH", "MEDIUM", "LOW"]
-        logger.info(f"WebSocket connected. Total connections: {len(self.active_connections)}")
+        self.subscriptions[websocket] = filters or [
+            "CRITICAL",
+            "HIGH",
+            "MEDIUM",
+            "LOW",
+        ]
+        logger.info(
+            f"WebSocket connected. Total connections: {len(self.active_connections)}"
+        )
 
     def disconnect(self, websocket: WebSocket):
         if websocket in self.active_connections:
             self.active_connections.remove(websocket)
         if websocket in self.subscriptions:
             del self.subscriptions[websocket]
-        logger.info(f"WebSocket disconnected. Total connections: {len(self.active_connections)}")
+        logger.info(
+            f"WebSocket disconnected. Total connections: {len(self.active_connections)}"
+        )
 
     async def send_personal_message(self, message: str, websocket: WebSocket):
         await websocket.send_text(message)
@@ -35,5 +45,6 @@ class ConnectionManager:
                 except Exception as e:
                     logger.error(f"Error broadcasting to WS connection: {e}")
                     self.disconnect(connection)
+
 
 manager = ConnectionManager()

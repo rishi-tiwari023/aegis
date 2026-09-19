@@ -6,6 +6,7 @@ from app.core.config import settings
 
 logger = logging.getLogger(__name__)
 
+
 class EmailService:
     @staticmethod
     async def send_alert_email(to_email: str, subject: str, content: str):
@@ -32,5 +33,6 @@ class EmailService:
             logger.info(f"Alert email sent to {to_email}")
         except Exception as e:
             logger.error(f"Failed to send email alert: {e}")
+
 
 email_service = EmailService()

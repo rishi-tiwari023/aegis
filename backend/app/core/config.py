@@ -84,9 +84,15 @@ class Settings(BaseSettings):
     SMTP_PASSWORD: str = os.getenv("SMTP_PASSWORD", "")
     EMAIL_FROM: str = os.getenv("EMAIL_FROM", "alerts@aegis.local")
 
-    RISK_THRESHOLD_MEDIUM: int = parse_int(os.getenv("RISK_THRESHOLD_MEDIUM", ""), 30)
-    RISK_THRESHOLD_HIGH: int = parse_int(os.getenv("RISK_THRESHOLD_HIGH", ""), 70)
-    RISK_THRESHOLD_CRITICAL: int = parse_int(os.getenv("RISK_THRESHOLD_CRITICAL", ""), 90)
+    RISK_THRESHOLD_MEDIUM: int = parse_int(
+        os.getenv("RISK_THRESHOLD_MEDIUM", ""), 30
+    )
+    RISK_THRESHOLD_HIGH: int = parse_int(
+        os.getenv("RISK_THRESHOLD_HIGH", ""), 70
+    )
+    RISK_THRESHOLD_CRITICAL: int = parse_int(
+        os.getenv("RISK_THRESHOLD_CRITICAL", ""), 90
+    )
     model_config = SettingsConfigDict(
         env_file=".env", case_sensitive=True, extra="ignore"
     )

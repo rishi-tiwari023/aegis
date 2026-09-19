@@ -4,8 +4,10 @@ from typing import Dict, Any
 
 router = APIRouter()
 
+
 class AcknowledgeRequest(BaseModel):
     notes: str = ""
+
 
 @router.patch("/{alert_id}/acknowledge", response_model=Dict[str, Any])
 async def acknowledge_alert(alert_id: str, payload: AcknowledgeRequest):
@@ -18,5 +20,5 @@ async def acknowledge_alert(alert_id: str, payload: AcknowledgeRequest):
         "message": f"Alert {alert_id} acknowledged.",
         "alert_id": alert_id,
         "acknowledged": True,
-        "notes": payload.notes
+        "notes": payload.notes,
     }
