@@ -1,9 +1,9 @@
 import logging
-from typing import Dict, Any
+from typing import Any, Dict
 
+from app.api.ws.connection_manager import manager
 from app.core.config import settings
 from app.services.email_service import email_service
-from app.api.ws.connection_manager import manager
 
 logger = logging.getLogger(__name__)
 
@@ -60,10 +60,17 @@ class AlertEngine:
 
         if severity in ["HIGH", "CRITICAL"]:
             # Trigger email alert
-            # In a real scenario, email destination might be retrieved from a user db or config
+            # In a real scenario, email destination might be retrieved
+            # from a user db or config
             admin_email = "admin@aegis.local"
             subject = f"[{severity}] Aegis Threat Alert"
-            content = f"A {severity} threat was detected.\n\nRisk Score: {risk_score}\nSource: {event.get('source')}\nContent: {event.get('content')}\n\nRecommended Actions: {', '.join(actions)}"
+            content = (
+                f"A {severity} threat was detected.\n\n"
+                f"Risk Score: {risk_score}\n"
+                f"Source: {event.get('source')}\n"
+                f"Content: {event.get('content')}\n\n"
+                f"Recommended Actions: {', '.join(actions)}"
+            )
             await email_service.send_alert_email(admin_email, subject, content)
 
 

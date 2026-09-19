@@ -1,6 +1,15 @@
 from fastapi import APIRouter
 
-from app.api.routes import analyze, auth, graph, health, tasks, verification, alerts, dashboard
+from app.api.routes import (
+    alerts,
+    analyze,
+    auth,
+    dashboard,
+    graph,
+    health,
+    tasks,
+    verification,
+)
 from app.api.ws import alerts as ws_alerts
 
 api_router = APIRouter()
@@ -13,5 +22,7 @@ api_router.include_router(
 api_router.include_router(verification.router, tags=["Verification"])
 api_router.include_router(tasks.router, prefix="/tasks", tags=["Tasks"])
 api_router.include_router(alerts.router, prefix="/alerts", tags=["Alerts"])
-api_router.include_router(dashboard.router, prefix="/dashboard", tags=["Dashboard"])
+api_router.include_router(
+    dashboard.router, prefix="/dashboard", tags=["Dashboard"]
+)
 api_router.include_router(ws_alerts.router, prefix="/ws", tags=["Websocket"])

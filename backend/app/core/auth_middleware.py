@@ -25,7 +25,9 @@ class AuthenticationMiddleware(BaseHTTPMiddleware):
             re.compile(r"^/webhooks/"),
         ]
 
-    async def dispatch(self, request: Request, call_next: Callable) -> Response:
+    async def dispatch(
+        self, request: Request, call_next: Callable
+    ) -> Response:
         path = request.url.path
 
         # Check if the path is public
@@ -53,10 +55,10 @@ class AuthenticationMiddleware(BaseHTTPMiddleware):
                     content={"detail": "Could not validate credentials"},
                     headers={"WWW-Authenticate": "Bearer"},
                 )
-            
+
             # Optionally, we can set user_id in request state for downstream use
             request.state.user_id = user_id
-            
+
         except JWTError:
             return JSONResponse(
                 status_code=401,

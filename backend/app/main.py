@@ -10,6 +10,7 @@ from slowapi.errors import RateLimitExceeded
 from app.api.main import api_router
 from app.api.routes.websocket import broadcast_live_stream_task
 from app.api.routes.websocket import router as ws_router
+from app.core.auth_middleware import AuthenticationMiddleware
 from app.core.config import settings
 from app.core.errors import (
     generic_exception_handler,
@@ -63,8 +64,6 @@ app.state.limiter = limiter
 app.add_exception_handler(RequestValidationError, validation_exception_handler)
 app.add_exception_handler(RateLimitExceeded, rate_limit_exceeded_handler)
 app.add_exception_handler(Exception, generic_exception_handler)
-
-from app.core.auth_middleware import AuthenticationMiddleware
 app.add_middleware(AuthenticationMiddleware)
 app.add_middleware(RequestLoggingMiddleware)
 

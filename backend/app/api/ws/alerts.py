@@ -1,6 +1,7 @@
 import logging
-from typing import Optional, List
-from fastapi import APIRouter, WebSocket, WebSocketDisconnect, Query
+from typing import Optional
+
+from fastapi import APIRouter, Query, WebSocket, WebSocketDisconnect
 
 from app.api.ws.connection_manager import manager
 
