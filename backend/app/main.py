@@ -7,6 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from loguru import logger
 from slowapi.errors import RateLimitExceeded
 
+from app.core.auth_middleware import AuthenticationMiddleware
 from app.api.main import api_router
 from app.api.routes.websocket import broadcast_live_stream_task
 from app.api.routes.websocket import router as ws_router
@@ -63,8 +64,6 @@ app.state.limiter = limiter
 app.add_exception_handler(RequestValidationError, validation_exception_handler)
 app.add_exception_handler(RateLimitExceeded, rate_limit_exceeded_handler)
 app.add_exception_handler(Exception, generic_exception_handler)
-
-from app.core.auth_middleware import AuthenticationMiddleware
 app.add_middleware(AuthenticationMiddleware)
 app.add_middleware(RequestLoggingMiddleware)
 

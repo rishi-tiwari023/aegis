@@ -45,6 +45,7 @@ def get_rag_service() -> RAGService:
     return _rag_service_instance
 
 
-def get_persistence_service() -> PersistenceService:
+def get_persistence_service() -> "PersistenceService":
     from app.services.persistence_service import PersistenceService
+
     return PersistenceService(get_database())
