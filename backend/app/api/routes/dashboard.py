@@ -1,6 +1,6 @@
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 
 from app.api.deps import get_persistence_service
 from app.models.threat_event import ThreatEvent
@@ -28,10 +28,19 @@ async def get_dashboard_threats(
     return threats
 
 
-@router.get("/trends", response_model=Dict[str, Any])
+@router.get("/trends", response_model=List[Dict[str, Any]])
 async def get_dashboard_trends(
+    granularity: str = Query(default="daily", pattern="^(hourly|daily|weekly)$"),
+    start_date: Optional[str] = None,
+    end_date: Optional[str] = None,
+    limit: int = Query(default=30, ge=1, le=180),
     persistence_service: PersistenceService = Depends(get_persistence_service),
-) -> Dict[str, Any]:
-    """Get trends data (Placeholder, can be combined with stats)."""
-    stats = await persistence_service.get_stats()
-    return {"trends": stats.get("threats_per_hour", [])}
+) -> List[Dict[str, Any]]:
+    """Get chart-ready trend data for the dashboard."""
+    series = await persistence_service.get_dashboard_trends(
+        granularity=granularity,
+        start_date=start_date,
+        end_date=end_date,
+        limit=limit,
+    )
+    return series

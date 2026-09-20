@@ -244,6 +244,19 @@ function normalizeHeatmapPayload(rawHeatmap, defaultMode = 'topic') {
   return DEFAULT_HEATMAP_DATA[defaultMode]
 }
 
+function normalizeTrendSeries(rawTrends) {
+  if (!rawTrends) return []
+
+  if (Array.isArray(rawTrends)) {
+    return rawTrends.filter((entry) => entry && typeof entry === 'object')
+  }
+
+  if (Array.isArray(rawTrends.data)) return rawTrends.data
+  if (Array.isArray(rawTrends.trends)) return rawTrends.trends
+
+  return []
+}
+
 // ---------------------------------------------------------------------------
 // Animated Counter Component
 // ---------------------------------------------------------------------------
@@ -462,6 +475,7 @@ function DashboardPage() {
   const [heatmapFilter, setHeatmapFilter] = useState('')
   const [heatmapData, setHeatmapData] = useState(DEFAULT_HEATMAP_DATA.topic)
   const [heatmapError, setHeatmapError] = useState('')
+  const [trendSeries, setTrendSeries] = useState([])
   const [trendRange, setTrendRange] = useState({
     start: (() => {
       const date = new Date()
@@ -494,6 +508,13 @@ function DashboardPage() {
         setThreats(threatsData.value)
       }
 
+      if (trendsData.status === 'fulfilled') {
+        const nextTrendSeries = normalizeTrendSeries(trendsData.value)
+        if (nextTrendSeries.length > 0) {
+          setTrendSeries(nextTrendSeries)
+        }
+      }
+
       if (
         statsData.status === 'rejected' &&
         threatsData.status === 'rejected' &&
@@ -524,6 +545,13 @@ function DashboardPage() {
 
         if (threatsData.status === 'fulfilled' && Array.isArray(threatsData.value) && threatsData.value.length > 0) {
           setThreats(threatsData.value)
+        }
+
+        if (trendsData.status === 'fulfilled') {
+          const nextTrendSeries = normalizeTrendSeries(trendsData.value)
+          if (nextTrendSeries.length > 0) {
+            setTrendSeries(nextTrendSeries)
+          }
         }
 
         if (heatmapDataResult.status === 'fulfilled') {
@@ -701,6 +729,17 @@ function DashboardPage() {
   // -------------------------------------------------------------------------
 
   const temporalTrendData = useMemo(() => {
+    if (trendSeries.length > 0) {
+      return trendSeries.map((point) => ({
+        time: point.time || point.label || point.bucket || point.date || 'N/A',
+        total: Number(point.total || point.count || 0),
+        critical: Number(point.critical || 0),
+        high: Number(point.high || 0),
+        telegram: Number(point.telegram || 0),
+        twitter: Number(point.twitter || 0),
+      }))
+    }
+
     const startDate = new Date(trendRange.start)
     const endDate = new Date(trendRange.end)
     const safeEndDate = Number.isNaN(endDate.getTime()) ? new Date() : endDate
@@ -763,7 +802,7 @@ function DashboardPage() {
       })
     }
     return hourlyPoints
-  }, [granularity, threats.length, trendRange])
+  }, [granularity, threats.length, trendRange, trendSeries])
 
   // -------------------------------------------------------------------------
   // 6. Threat Action Handlers
