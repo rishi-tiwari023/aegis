@@ -30,7 +30,9 @@ async def get_dashboard_threats(
 
 @router.get("/trends", response_model=List[Dict[str, Any]])
 async def get_dashboard_trends(
-    granularity: str = Query(default="daily", pattern="^(hourly|daily|weekly)$"),
+    granularity: str = Query(
+        default="daily", pattern="^(hourly|daily|weekly)$"
+    ),
     start_date: Optional[str] = None,
     end_date: Optional[str] = None,
     limit: int = Query(default=30, ge=1, le=180),
