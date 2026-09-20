@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react'
-import { Navigate, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
-import { BarChart3, Bot, FileCheck2, Home, Search, ShieldAlert, X } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { Link, Navigate, Route, Routes, useLocation, useNavigate, useOutlet } from 'react-router-dom'
+import { BarChart3, Bot, ChevronRight, FileCheck2, Home, Search, ShieldAlert, X } from 'lucide-react'
+import { CSSTransition, SwitchTransition } from 'react-transition-group'
 import { Navbar, Sidebar } from './components/index.js'
 import { AuthProvider } from './auth/AuthContext.jsx'
 import ProtectedRoute from './auth/ProtectedRoute.jsx'
@@ -84,7 +85,10 @@ function ToastContainer() {
 
 function AppShell() {
   const { signOut } = useAuth()
+  const location = useLocation()
   const navigate = useNavigate()
+  const outlet = useOutlet()
+  const pageTransitionRef = useRef(null)
   const [isMobileNavOpen, setIsMobileNavOpen] = useState(false)
   const [isDarkMode, setIsDarkMode] = useState(() => {
     const storedTheme = localStorage.getItem('aegis-theme')
@@ -102,6 +106,8 @@ function AppShell() {
     navigate('/login', { replace: true })
   }
 
+  const activePage = navItems.find((item) => item.to === location.pathname)
+
   return (
     <div className="min-h-screen bg-slate-50 text-slate-950 antialiased dark:bg-slate-950 dark:text-slate-100">
       <Sidebar items={navItems} />
@@ -117,7 +123,33 @@ function AppShell() {
         />
 
         <section className="mx-auto max-w-6xl px-4 py-6 sm:px-5 lg:px-8">
-          <Outlet />
+          {activePage && activePage.to !== '/' && (
+            <nav aria-label="Breadcrumb" className="mb-5">
+              <ol className="flex items-center gap-2 text-sm">
+                <li>
+                  <Link className="font-medium text-slate-500 transition-colors hover:text-primary-700 dark:text-slate-400 dark:hover:text-primary-300" to="/">
+                    Home
+                  </Link>
+                </li>
+                <li aria-hidden="true" className="text-slate-400">
+                  <ChevronRight size={15} />
+                </li>
+                <li aria-current="page" className="font-semibold text-slate-900 dark:text-slate-100">
+                  {activePage.label}
+                </li>
+              </ol>
+            </nav>
+          )}
+          <SwitchTransition mode="out-in">
+            <CSSTransition
+              classNames="page-transition"
+              key={location.pathname}
+              nodeRef={pageTransitionRef}
+              timeout={180}
+            >
+              <div ref={pageTransitionRef}>{outlet}</div>
+            </CSSTransition>
+          </SwitchTransition>
         </section>
       </main>
 

@@ -26,6 +26,7 @@ function Navbar({ isDarkMode, items, onLogout, onOpenMenu, onToggleDarkMode }) {
                 ].join(' ')
               }
               key={item.to}
+              end={item.to === '/'}
               to={item.to}
             >
               {item.label}

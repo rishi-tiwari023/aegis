@@ -40,7 +40,7 @@ function LoginPage() {
   }
 
   return (
-    <main className="relative grid min-h-screen place-items-center overflow-hidden bg-slate-950 px-4 py-10 text-white">
+    <main className="dark relative grid min-h-screen place-items-center overflow-hidden bg-slate-950 px-4 py-10 text-white">
       <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top_left,_rgba(14,165,233,0.18),_transparent_48%),radial-gradient(ellipse_at_bottom_right,_rgba(16,185,129,0.12),_transparent_42%)]" />
       <section className="relative w-full max-w-md">
         <div className="mb-8 flex items-center gap-3">
