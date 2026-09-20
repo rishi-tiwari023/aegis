@@ -1,5 +1,9 @@
 import axios from 'axios'
-import { AUTH_INVALID_EVENT, AUTH_TOKEN_KEY } from '../auth/session.js'
+import {
+  API_SERVER_ERROR_EVENT,
+  AUTH_INVALID_EVENT,
+  AUTH_TOKEN_KEY,
+} from '../auth/session.js'
 
 const api = axios.create({
   baseURL: import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000',
@@ -20,9 +24,15 @@ api.interceptors.request.use((config) => {
 api.interceptors.response.use(
   (response) => response,
   (error) => {
-    if (error.response?.status === 401 && !error.config?.url?.endsWith('/auth/login')) {
+    const status = error.response?.status
+
+    if (status === 401 && !error.config?.url?.endsWith('/auth/login')) {
       localStorage.removeItem(AUTH_TOKEN_KEY)
       window.dispatchEvent(new Event(AUTH_INVALID_EVENT))
+    }
+
+    if (status === 500) {
+      window.dispatchEvent(new Event(API_SERVER_ERROR_EVENT))
     }
 
     const rawDetail = error.response?.data?.detail

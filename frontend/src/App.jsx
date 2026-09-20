@@ -1,13 +1,15 @@
 import { useEffect, useState } from 'react'
-import { Navigate, Outlet, Route, Routes, useNavigate } from 'react-router-dom'
+import { Navigate, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { BarChart3, Bot, FileCheck2, Home, Search, ShieldAlert, X } from 'lucide-react'
 import { Navbar, Sidebar } from './components/index.js'
 import { AuthProvider } from './auth/AuthContext.jsx'
 import ProtectedRoute from './auth/ProtectedRoute.jsx'
+import { API_SERVER_ERROR_EVENT } from './auth/session.js'
 import { useAuth } from './auth/useAuth.js'
 import { AlertStoreProvider, useAlertStore } from './hooks/useAlertStore.jsx'
 import AnalyzePage from './pages/AnalyzePage.jsx'
 import DashboardPage from './pages/DashboardPage.jsx'
+import ErrorPage from './pages/ErrorPage.jsx'
 import HomePage from './pages/HomePage.jsx'
 import LoginPage from './pages/LoginPage.jsx'
 import MonitorPage from './pages/MonitorPage.jsx'
@@ -20,6 +22,25 @@ const navItems = [
   { to: '/monitor', label: 'Monitor', icon: Bot },
   { to: '/dashboard', label: 'Dashboard', icon: BarChart3 },
 ]
+
+function ApiErrorRedirector() {
+  const location = useLocation()
+  const navigate = useNavigate()
+
+  useEffect(() => {
+    function handleServerError() {
+      navigate('/error', {
+        replace: true,
+        state: { from: location },
+      })
+    }
+
+    window.addEventListener(API_SERVER_ERROR_EVENT, handleServerError)
+    return () => window.removeEventListener(API_SERVER_ERROR_EVENT, handleServerError)
+  }, [location, navigate])
+
+  return null
+}
 
 // ---------------------------------------------------------------------------
 // Toast container — critical alert toasts, auto-dismiss after 10 s
@@ -113,8 +134,10 @@ function App() {
   return (
     <AlertStoreProvider>
       <AuthProvider>
+        <ApiErrorRedirector />
         <Routes>
           <Route path="/login" element={<LoginPage />} />
+          <Route path="/error" element={<ErrorPage />} />
           <Route element={<ProtectedRoute />}>
             <Route element={<AppShell />}>
               <Route index element={<HomePage />} />
