@@ -1,9 +1,9 @@
-import { Menu, Moon, Sun, UserCircle } from 'lucide-react'
+import { LogOut, Menu, Moon, Sun } from 'lucide-react'
 import { NavLink } from 'react-router-dom'
 import Badge from './Badge.jsx'
 import Button from './Button.jsx'
 
-function Navbar({ isDarkMode, items, onOpenMenu, onToggleDarkMode }) {
+function Navbar({ isDarkMode, items, onLogout, onOpenMenu, onToggleDarkMode }) {
   return (
     <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/85 px-4 py-4 backdrop-blur dark:border-slate-800 dark:bg-slate-900/85 sm:px-5">
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-4">
@@ -43,8 +43,9 @@ function Navbar({ isDarkMode, items, onOpenMenu, onToggleDarkMode }) {
           >
             {isDarkMode ? <Sun size={18} /> : <Moon size={18} />}
           </Button>
-          <Button aria-label="User menu" className="size-10 px-0 py-0" variant="ghost">
-            <UserCircle size={20} />
+          <Button aria-label="Sign out" className="h-10 px-2 sm:px-3" onClick={onLogout} variant="ghost">
+            <LogOut size={18} />
+            <span className="hidden sm:inline">Sign out</span>
           </Button>
           <Button
             aria-label="Open navigation"

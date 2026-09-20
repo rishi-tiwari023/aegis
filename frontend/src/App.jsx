@@ -1,11 +1,15 @@
 import { useEffect, useState } from 'react'
-import { Route, Routes } from 'react-router-dom'
+import { Navigate, Outlet, Route, Routes, useNavigate } from 'react-router-dom'
 import { BarChart3, Bot, FileCheck2, Home, Search, ShieldAlert, X } from 'lucide-react'
 import { Navbar, Sidebar } from './components/index.js'
+import { AuthProvider } from './auth/AuthContext.jsx'
+import ProtectedRoute from './auth/ProtectedRoute.jsx'
+import { useAuth } from './auth/useAuth.js'
 import { AlertStoreProvider, useAlertStore } from './hooks/useAlertStore.jsx'
 import AnalyzePage from './pages/AnalyzePage.jsx'
 import DashboardPage from './pages/DashboardPage.jsx'
 import HomePage from './pages/HomePage.jsx'
+import LoginPage from './pages/LoginPage.jsx'
 import MonitorPage from './pages/MonitorPage.jsx'
 import VerifyPage from './pages/VerifyPage.jsx'
 
@@ -58,6 +62,8 @@ function ToastContainer() {
 // ---------------------------------------------------------------------------
 
 function AppShell() {
+  const { signOut } = useAuth()
+  const navigate = useNavigate()
   const [isMobileNavOpen, setIsMobileNavOpen] = useState(false)
   const [isDarkMode, setIsDarkMode] = useState(() => {
     const storedTheme = localStorage.getItem('aegis-theme')
@@ -70,6 +76,11 @@ function AppShell() {
     localStorage.setItem('aegis-theme', isDarkMode ? 'dark' : 'light')
   }, [isDarkMode])
 
+  function handleLogout() {
+    signOut()
+    navigate('/login', { replace: true })
+  }
+
   return (
     <div className="min-h-screen bg-slate-50 text-slate-950 antialiased dark:bg-slate-950 dark:text-slate-100">
       <Sidebar items={navItems} />
@@ -80,17 +91,12 @@ function AppShell() {
           isDarkMode={isDarkMode}
           items={navItems}
           onOpenMenu={() => setIsMobileNavOpen(true)}
+          onLogout={handleLogout}
           onToggleDarkMode={() => setIsDarkMode((value) => !value)}
         />
 
         <section className="mx-auto max-w-6xl px-4 py-6 sm:px-5 lg:px-8">
-          <Routes>
-            <Route path="/" element={<HomePage />} />
-            <Route path="/analyze" element={<AnalyzePage />} />
-            <Route path="/verify" element={<VerifyPage />} />
-            <Route path="/monitor" element={<MonitorPage />} />
-            <Route path="/dashboard" element={<DashboardPage />} />
-          </Routes>
+          <Outlet />
         </section>
       </main>
 
@@ -106,7 +112,21 @@ function AppShell() {
 function App() {
   return (
     <AlertStoreProvider>
-      <AppShell />
+      <AuthProvider>
+        <Routes>
+          <Route path="/login" element={<LoginPage />} />
+          <Route element={<ProtectedRoute />}>
+            <Route element={<AppShell />}>
+              <Route index element={<HomePage />} />
+              <Route path="/analyze" element={<AnalyzePage />} />
+              <Route path="/verify" element={<VerifyPage />} />
+              <Route path="/monitor" element={<MonitorPage />} />
+              <Route path="/dashboard" element={<DashboardPage />} />
+            </Route>
+          </Route>
+          <Route path="*" element={<Navigate replace to="/" />} />
+        </Routes>
+      </AuthProvider>
     </AlertStoreProvider>
   )
 }
