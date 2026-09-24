@@ -6,6 +6,7 @@ from jose import JWTError, jwt
 from app.core.config import settings
 from app.db.mongodb import get_database
 from app.models.user import UserInDB
+from app.services.persistence_service import PersistenceService
 from app.services.rag_service import RAGService
 
 oauth2_scheme = OAuth2PasswordBearer(
@@ -45,7 +46,5 @@ def get_rag_service() -> RAGService:
     return _rag_service_instance
 
 
-def get_persistence_service() -> "PersistenceService":
-    from app.services.persistence_service import PersistenceService
-
+def get_persistence_service() -> PersistenceService:
     return PersistenceService(get_database())
