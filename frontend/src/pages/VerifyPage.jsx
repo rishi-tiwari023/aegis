@@ -47,13 +47,28 @@ function normalizeVerdict(value) {
 }
 
 function normalizeSources(result) {
-  const sources = getResultValue(result, ['sources', 'evidence', 'citations', 'raw_sources']) || []
+  let rawSources = getResultValue(result, ['sources', 'evidence', 'citations', 'raw_sources']) || []
 
-  if (!Array.isArray(sources)) {
+  if (!Array.isArray(rawSources)) {
     return []
   }
 
-  return sources.map((source, index) => {
+  // If result provides separate evidence and source arrays, correlate them
+  const evidenceList = Array.isArray(result?.evidence) ? result.evidence : []
+  const sourcesList = Array.isArray(result?.sources) ? result.sources : []
+
+  if (sourcesList.length > 0 && evidenceList.length > 0 && rawSources === sourcesList) {
+    rawSources = sourcesList.map((src) => {
+      const matchedEv = evidenceList.find((ev) => ev.source_id === src.id || ev.id === src.id)
+      return {
+        ...src,
+        snippet: src.snippet || matchedEv?.text || matchedEv?.snippet || src.text,
+        text: src.text || matchedEv?.text,
+      }
+    })
+  }
+
+  return rawSources.map((source, index) => {
     const score = normalizeConfidence(
       source.relevance_score ?? source.relevance ?? source.score ?? source.confidence,
     )
@@ -180,7 +195,7 @@ function FactShieldReport({ result, sources }) {
   )
 }
 
-function EvidenceList({ sources }) {
+function EvidenceList({ highlightedId, sources }) {
   const [expandedId, setExpandedId] = useState('')
   const [sortBy, setSortBy] = useState('relevance')
 
@@ -228,17 +243,21 @@ function EvidenceList({ sources }) {
 
       <div className="space-y-3">
         {sortedSources.map((source, index) => {
-          const isExpanded = expandedId === source.id
+          const isTargeted = highlightedId === `evidence-${index + 1}`
+          const isExpanded = expandedId === source.id || isTargeted
 
           return (
             <article
-              className="rounded-lg border border-slate-200 p-4 dark:border-slate-800"
+              className={classNames(
+                'rounded-lg border border-slate-200 p-4 transition-all duration-300 dark:border-slate-800',
+                isTargeted && 'ring-2 ring-primary-500 ring-offset-2 shadow-md dark:ring-offset-slate-900',
+              )}
               id={`evidence-${index + 1}`}
               key={source.id}
             >
               <button
                 className="flex w-full flex-col gap-3 text-left sm:flex-row sm:items-start sm:justify-between"
-                onClick={() => setExpandedId(isExpanded ? '' : source.id)}
+                onClick={() => setExpandedId(expandedId === source.id ? '' : source.id)}
                 type="button"
               >
                 <div>
@@ -280,19 +299,32 @@ function EvidenceList({ sources }) {
   )
 }
 
-function CounterNarrativePanel({ initialCounterNarrative, onGenerate, onUpdate, result, sources }) {
+function CounterNarrativePanel({
+  initialCounterNarrative,
+  onCitationClick,
+  onGenerate,
+  onUpdate,
+  result,
+  sources,
+}) {
   const [copied, setCopied] = useState(false)
   const [error, setError] = useState('')
   const [isLoading, setIsLoading] = useState(false)
+  const [taskStatus, setTaskStatus] = useState('')
   const [text, setText] = useState(initialCounterNarrative)
   const [tone, setTone] = useState('Neutral')
 
   async function handleGenerate(nextTone = tone) {
     setError('')
     setIsLoading(true)
+    setTaskStatus('PENDING')
 
     try {
-      const data = await onGenerate(nextTone)
+      const data = await onGenerate(nextTone, {
+        onProgress: (task) => {
+          setTaskStatus(task?.status || 'PROCESSING')
+        },
+      })
       const generatedText = normalizeCounterNarrative(data)
       setText(generatedText)
       onUpdate(generatedText)
@@ -300,6 +332,7 @@ function CounterNarrativePanel({ initialCounterNarrative, onGenerate, onUpdate, 
       setError(requestError.message)
     } finally {
       setIsLoading(false)
+      setTaskStatus('')
     }
   }
 
@@ -337,14 +370,22 @@ function CounterNarrativePanel({ initialCounterNarrative, onGenerate, onUpdate, 
         </Button>
       </div>
 
-      {isLoading && <Spinner label={`Generating ${tone.toLowerCase()} response`} />}
+      {isLoading && (
+        <Spinner
+          label={
+            taskStatus === 'PROCESSING'
+              ? `Synthesizing ${tone.toLowerCase()} counter-narrative...`
+              : `Submitting ${tone.toLowerCase()} generation task...`
+          }
+        />
+      )}
       {error && (
         <p className="rounded-lg border border-danger-100 bg-danger-50 p-3 text-sm text-danger-700 dark:border-danger-700/40 dark:bg-danger-950 dark:text-danger-100">
           {error}
         </p>
       )}
       <div className="mt-4 rounded-lg border border-slate-200 bg-slate-50 p-5 text-sm leading-7 text-slate-700 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-300">
-        {renderCitations(narrative, sources)}
+        {renderCitations(narrative, sources, onCitationClick)}
       </div>
       <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">
         Tone is generated from the current claim and context.
@@ -410,7 +451,7 @@ function ExportReport({ counterNarrative, result, sources }) {
   )
 }
 
-function renderCitations(text, sources) {
+function renderCitations(text, sources, onCitationClick) {
   const parts = String(text).split(/(\[\d+\])/g)
 
   return parts.map((part, index) => {
@@ -428,13 +469,14 @@ function renderCitations(text, sources) {
     }
 
     return (
-      <a
-        className="mx-1 rounded-md bg-primary-50 px-1.5 py-0.5 font-semibold text-primary-700 hover:bg-primary-100 dark:bg-primary-950 dark:text-primary-100"
-        href={`#evidence-${sourceIndex + 1}`}
+      <button
+        className="mx-1 inline-flex cursor-pointer items-center rounded-md bg-primary-50 px-1.5 py-0.5 font-semibold text-primary-700 transition hover:bg-primary-100 hover:underline dark:bg-primary-950 dark:text-primary-100"
         key={`${part}-${index}`}
+        onClick={() => onCitationClick?.(sourceIndex)}
+        type="button"
       >
         {part}
-      </a>
+      </button>
     )
   })
 }
@@ -444,10 +486,28 @@ function VerifyTabs({ claim, context, result }) {
   const [counterNarrative, setCounterNarrative] = useState(
     normalizeCounterNarrative(getResultValue(result, ['counter_narrative', 'counterNarrative', 'rebuttal'])),
   )
+  const [highlightedId, setHighlightedId] = useState(null)
   const [isExporting, setIsExporting] = useState(false)
   const exportRef = useRef(null)
   const sources = useMemo(() => normalizeSources(result), [result])
   const initialCounterNarrative = counterNarrative
+
+  function handleCitationClick(sourceIndex) {
+    setActiveTab('report')
+    const targetId = `evidence-${sourceIndex + 1}`
+    setHighlightedId(targetId)
+
+    setTimeout(() => {
+      const el = document.getElementById(targetId)
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'center' })
+      }
+    }, 100)
+
+    setTimeout(() => {
+      setHighlightedId(null)
+    }, 3000)
+  }
 
   const tabs = [
     { id: 'report', label: 'Verification Report' },
@@ -521,14 +581,15 @@ function VerifyTabs({ claim, context, result }) {
       {activeTab === 'report' && (
         <>
           <FactShieldReport result={result} sources={sources} />
-          <EvidenceList sources={sources} />
+          <EvidenceList highlightedId={highlightedId} sources={sources} />
         </>
       )}
       {activeTab === 'counter' && (
         <CounterNarrativePanel
           initialCounterNarrative={initialCounterNarrative}
           key={`${claim}-${initialCounterNarrative}`}
-          onGenerate={(tone) => generateCounterNarrative(claim, tone, context)}
+          onCitationClick={handleCitationClick}
+          onGenerate={(tone, options) => generateCounterNarrative(claim, tone, context, options)}
           onUpdate={setCounterNarrative}
           result={result}
           sources={sources}
@@ -549,10 +610,12 @@ function VerifyPage() {
   const [context, setContext] = useState('')
   const [isContextOpen, setIsContextOpen] = useState(false)
   const [isLoading, setIsLoading] = useState(false)
+  const [taskStatus, setTaskStatus] = useState('')
   const [error, setError] = useState('')
   const [result, setResult] = useState(null)
 
-  const canVerify = claim.trim().length > 0 && !isLoading
+  const isClaimTooShort = claim.trim().length > 0 && claim.trim().length < 10
+  const canVerify = claim.trim().length >= 10 && !isLoading
   const detectedClaimCount = countDetectedClaims(claim)
   const hasMultipleClaims = detectedClaimCount > 1
 
@@ -566,14 +629,20 @@ function VerifyPage() {
     setError('')
     setResult(null)
     setIsLoading(true)
+    setTaskStatus('PENDING')
 
     try {
-      const data = await verifyClaim(claim.trim(), context.trim())
+      const data = await verifyClaim(claim.trim(), context.trim(), {
+        onProgress: (task) => {
+          setTaskStatus(task?.status || 'PROCESSING')
+        },
+      })
       setResult(data)
     } catch (requestError) {
       setError(requestError.message)
     } finally {
       setIsLoading(false)
+      setTaskStatus('')
     }
   }
 
@@ -603,10 +672,15 @@ function VerifyPage() {
             id="verification-claim"
             label="Suspicious claim"
             onChange={(event) => setClaim(event.target.value)}
-            placeholder="Enter suspicious claim here..."
+            placeholder="Enter suspicious claim here (minimum 10 characters)..."
             rows={5}
             value={claim}
           />
+          {isClaimTooShort && (
+            <p className="text-xs font-medium text-warning-700 dark:text-warning-400">
+              Claim must be at least 10 characters for verification.
+            </p>
+          )}
           {hasMultipleClaims && (
             <div className="flex items-start gap-3 rounded-lg border border-warning-100 bg-warning-50 p-4 text-sm text-warning-700 dark:border-warning-700/40 dark:bg-warning-950 dark:text-warning-100">
               <AlertTriangle className="mt-0.5 size-4 shrink-0" />
@@ -655,7 +729,15 @@ function VerifyPage() {
       {isLoading && (
         <Card variant="bordered">
           <div className="space-y-4">
-            <Spinner label="Verifying claim" />
+            <Spinner
+              label={
+                taskStatus === 'PROCESSING'
+                  ? 'Verifying claim — analyzing evidence and generating verdict...'
+                  : taskStatus === 'PENDING'
+                    ? 'Task queued — awaiting verification worker...'
+                    : 'Submitting claim for verification...'
+              }
+            />
             <div className="grid gap-4 lg:grid-cols-[260px_1fr]">
               <div className="h-48 animate-pulse rounded-lg bg-slate-100 dark:bg-slate-800" />
               <div className="h-48 animate-pulse rounded-lg bg-slate-100 dark:bg-slate-800" />
