@@ -1,6 +1,5 @@
 """
 Unit tests for Real-Time Risk Scoring Engine
-Phase 5 Task 1 deliverable by Member 4 (Akhil Pandey)
 """
 
 from ml.scoring.risk_engine import RiskScoringEngine

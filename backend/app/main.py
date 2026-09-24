@@ -1,3 +1,4 @@
+import asyncio
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
@@ -7,6 +8,9 @@ from loguru import logger
 from slowapi.errors import RateLimitExceeded
 
 from app.api.main import api_router
+from app.api.routes.websocket import broadcast_live_stream_task
+from app.api.routes.websocket import router as ws_router
+from app.core.auth_middleware import AuthenticationMiddleware
 from app.core.config import settings
 from app.core.errors import (
     generic_exception_handler,
@@ -26,9 +30,10 @@ async def lifespan(app: FastAPI):
     logger.info("Starting up FastAPI application...")
     await connect_to_mongo()
 
-    # Run model loading in a separate thread to not block event loop
-    import asyncio
+    # Start live telemetry broadcast task
+    broadcast_task = asyncio.create_task(broadcast_live_stream_task())
 
+    # Run model loading in a separate thread to not block event loop
     from app.services.model_service import model_service
 
     success = await asyncio.to_thread(
@@ -40,6 +45,11 @@ async def lifespan(app: FastAPI):
     yield
     # Shutdown
     logger.info("Shutting down FastAPI application...")
+    broadcast_task.cancel()
+    try:
+        await broadcast_task
+    except asyncio.CancelledError:
+        pass
     await close_mongo_connection()
 
 
@@ -54,6 +64,7 @@ app.state.limiter = limiter
 app.add_exception_handler(RequestValidationError, validation_exception_handler)
 app.add_exception_handler(RateLimitExceeded, rate_limit_exceeded_handler)
 app.add_exception_handler(Exception, generic_exception_handler)
+app.add_middleware(AuthenticationMiddleware)
 app.add_middleware(RequestLoggingMiddleware)
 
 if settings.BACKEND_CORS_ORIGINS:
@@ -68,6 +79,7 @@ if settings.BACKEND_CORS_ORIGINS:
     )
 
 app.include_router(api_router, prefix=settings.API_V1_STR)
+app.include_router(ws_router)
 
 
 @app.get("/")
