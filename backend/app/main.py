@@ -7,7 +7,6 @@ from fastapi.middleware.cors import CORSMiddleware
 from loguru import logger
 from slowapi.errors import RateLimitExceeded
 
-from app.core.auth_middleware import AuthenticationMiddleware
 from app.api.main import api_router
 from app.api.routes.websocket import broadcast_live_stream_task
 from app.api.routes.websocket import router as ws_router
