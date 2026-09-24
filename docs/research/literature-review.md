@@ -1,9 +1,9 @@
 # Literature Review & Model Benchmarking
-## AEGIS — AI-Generated Text Detection, Stylometry, Fact Verification and Propagation Analysis
+## AEGIS: AI-Generated Text Detection, Stylometry, Fact Verification and Propagation Analysis
 
-**Author / Owner:** Member 4 — Akhil Pandey  
+**Author / Owner:** Member 4 - Akhil Pandey  
 **Primary responsibilities:** Feature Engineering, GNN Visualization, Model Evaluation  
-**Phase:** Phase 0 — Foundation & Research  
+**Phase:** Phase 0 - Foundation & Research  
 **Deliverable:** `docs/research/literature-review.md`
 
 ---
@@ -44,19 +44,19 @@ The project assignment specifically asks for at least ten relevant papers and re
 
 | # | Paper / Source | Year | Area | Relevance to AEGIS |
 |---|---|---:|---|---|
-| 1 | Attention Is All You Need — Vaswani et al. | 2017 | Transformer architecture | Foundation |
-| 2 | RoBERTa: A Robustly Optimized BERT Pretraining Approach — Liu et al. | 2019 | Encoder pretraining | Detection baseline |
-| 3 | DeBERTa: Decoding-enhanced BERT with Disentangled Attention — He et al. | 2021 | Encoder architecture | Primary candidate |
-| 4 | DeBERTaV3: Improving DeBERTa using ELECTRA-Style Pre-Training with Gradient-Disentangled Embedding Sharing — He et al. | 2021/2023 | Encoder pretraining | Primary candidate implementation |
-| 5 | Exploring the Limits of Transfer Learning with a Unified Text-to-Text Transformer — Raffel et al. | 2020 | T5 | Candidate/reference |
-| 6 | GLTR: Statistical Detection and Visualization of Generated Text — Gehrmann et al. | 2019 | AI-text detection | Token probability/rank features |
-| 7 | DetectGPT: Zero-Shot Machine-Generated Text Detection using Probability Curvature — Mitchell et al. | 2023 | AI-text detection | Probability-based detection |
-| 8 | Fast-DetectGPT: Efficient Zero-Shot Detection of Machine-Generated Text via Conditional Probability Curvature — Bao et al. | 2023 | Efficient AI detection | Latency/efficiency insight |
+| 1 | Attention Is All You Need - Vaswani et al. | 2017 | Transformer architecture | Foundation |
+| 2 | RoBERTa: A Robustly Optimized BERT Pretraining Approach - Liu et al. | 2019 | Encoder pretraining | Detection baseline |
+| 3 | DeBERTa: Decoding-enhanced BERT with Disentangled Attention - He et al. | 2021 | Encoder architecture | Primary candidate |
+| 4 | DeBERTaV3: Improving DeBERTa using ELECTRA-Style Pre-Training with Gradient-Disentangled Embedding Sharing - He et al. | 2021/2023 | Encoder pretraining | Primary candidate implementation |
+| 5 | Exploring the Limits of Transfer Learning with a Unified Text-to-Text Transformer - Raffel et al. | 2020 | T5 | Candidate/reference |
+| 6 | GLTR: Statistical Detection and Visualization of Generated Text - Gehrmann et al. | 2019 | AI-text detection | Token probability/rank features |
+| 7 | DetectGPT: Zero-Shot Machine-Generated Text Detection using Probability Curvature - Mitchell et al. | 2023 | AI-text detection | Probability-based detection |
+| 8 | Fast-DetectGPT: Efficient Zero-Shot Detection of Machine-Generated Text via Conditional Probability Curvature - Bao et al. | 2023 | Efficient AI detection | Latency/efficiency insight |
 | 9 | Authorship Attribution Methods, Challenges, and Future Research Directions: A Comprehensive Survey | 2024 | Stylometry | Feature-engineering foundation |
 | 10 | Authorship attribution of texts: a review | 2005 | Stylometry | Classical authorship foundation |
-| 11 | Fake News Detection on Social Media: A Data Mining Perspective — Shu et al. | 2017 | Misinformation | Social context |
-| 12 | FANG: Leveraging Social Context for Fake News Detection Using Graph Representation — Nguyen et al. | 2020 | Graph misinformation detection | GNN design |
-| 13 | GCAN: Graph-aware Co-Attention Networks for Explainable Fake News Detection on Social Media — Lu & Li | 2020 | Graph misinformation detection | Explainable propagation analysis |
+| 11 | Fake News Detection on Social Media: A Data Mining Perspective - Shu et al. | 2017 | Misinformation | Social context |
+| 12 | FANG: Leveraging Social Context for Fake News Detection Using Graph Representation - Nguyen et al. | 2020 | Graph misinformation detection | GNN design |
+| 13 | GCAN: Graph-aware Co-Attention Networks for Explainable Fake News Detection on Social Media - Lu & Li | 2020 | Graph misinformation detection | Explainable propagation analysis |
 | 14 | Fake News Detection Through Graph-based Neural Networks: A Survey | 2023 | GNN survey | GNN architecture selection |
 
 ---
@@ -750,7 +750,7 @@ Captures how information spreads.
                   narrative analysis
 ```
 
-This architecture is consistent with the responsibilities assigned to Member 4 across Phases 0–5.
+This architecture is consistent with the responsibilities assigned to Member 4 across Phases 0-5.
 
 ---
 
@@ -896,7 +896,7 @@ To ensure a fair comparison:
 
 The assignment proposes two approaches.
 
-## Option A — Feature fusion
+## Option A: Feature fusion
 
 ```text
 DeBERTa representation
@@ -933,7 +933,7 @@ Risks:
 
 ---
 
-## Option B — Ensemble
+## Option B: Ensemble
 
 ```text
                 ┌── DeBERTa → P(AI)
@@ -1116,7 +1116,7 @@ Rationale:
 
 Implement the following first:
 
-### Tier 1 — Core
+### Tier 1: Core
 
 ```text
 1. Character entropy
@@ -1131,7 +1131,7 @@ Implement the following first:
 10. Token probability standard deviation
 ```
 
-### Tier 2 — Optional
+### Tier 2: Optional
 
 ```text
 11. Minimum token probability
@@ -1203,31 +1203,31 @@ The literature review should directly inform implementation rather than remain a
 
 The literature suggests several gaps that AEGIS should explicitly investigate.
 
-### Gap 1 — Cross-generator generalization
+### Gap 1: Cross-generator generalization
 
 A detector can perform well on known generators but fail on unseen generators.
 
 **AEGIS experiment:** train on GPT-4 + human and test on Claude + human, as specified in the project plan.
 
-### Gap 2 — Cross-domain generalization
+### Gap 2: Cross-domain generalization
 
 A detector trained on news may exploit domain-specific writing patterns.
 
 **AEGIS experiment:** train on news and evaluate on social media.
 
-### Gap 3 — Combining semantic and stylometric signals
+### Gap 3: Combining semantic and stylometric signals
 
 Transformer representations and statistical features capture different properties.
 
 **AEGIS experiment:** Transformer-only vs Transformer + stylometry.
 
-### Gap 4 — Detection plus propagation context
+### Gap 4: Detection plus propagation context
 
 Text-level classification does not explain how misinformation spreads.
 
 **AEGIS experiment:** connect risk-scored content to a propagation graph and use GNN embeddings for coordinated-activity analysis.
 
-### Gap 5 — Operational efficiency
+### Gap 5: Operational efficiency
 
 High detection accuracy is insufficient if the detector cannot meet production latency.
 
@@ -1285,13 +1285,13 @@ The immediate next step is **not to claim final model superiority**, but to exec
 
 9. *Authorship Attribution Methods, Challenges, and Future Research Directions: A Comprehensive Survey* (2024). Information, 15(3), 131. https://www.mdpi.com/2078-2489/15/3/131
 
-10. *Authorship attribution of texts: a review* (2005). Electronic Notes in Discrete Mathematics, 21, 353–357. https://doi.org/10.1016/j.endm.2005.07.064
+10. *Authorship attribution of texts: a review* (2005). Electronic Notes in Discrete Mathematics, 21, 353-357. https://doi.org/10.1016/j.endm.2005.07.064
 
-11. Shu, K., Sliva, A., Wang, S., Tang, J., & Liu, H. (2017). *Fake News Detection on Social Media: A Data Mining Perspective*. ACM SIGKDD Explorations Newsletter, 19(1), 22–36. https://doi.org/10.1145/3137597.3137600
+11. Shu, K., Sliva, A., Wang, S., Tang, J., & Liu, H. (2017). *Fake News Detection on Social Media: A Data Mining Perspective*. ACM SIGKDD Explorations Newsletter, 19(1), 22-36. https://doi.org/10.1145/3137597.3137600
 
-12. Nguyen, V.-H., Sugiyama, K., Nakov, P., & Kan, M.-Y. (2020). *FANG: Leveraging Social Context for Fake News Detection Using Graph Representation*. CIKM, 1165–1174. https://doi.org/10.1145/3340531.3412046
+12. Nguyen, V.-H., Sugiyama, K., Nakov, P., & Kan, M.-Y. (2020). *FANG: Leveraging Social Context for Fake News Detection Using Graph Representation*. CIKM, 1165-1174. https://doi.org/10.1145/3340531.3412046
 
-13. Lu, Y.-J., & Li, C.-T. (2020). *GCAN: Graph-aware Co-Attention Networks for Explainable Fake News Detection on Social Media*. ACL, 505–514. https://aclanthology.org/2020.acl-main.48/
+13. Lu, Y.-J., & Li, C.-T. (2020). *GCAN: Graph-aware Co-Attention Networks for Explainable Fake News Detection on Social Media*. ACL, 505-514. https://aclanthology.org/2020.acl-main.48/
 
 14. Gong, S., Sinnott, R. O., Qi, J., & Paris, C. (2023). *Fake News Detection Through Graph-based Neural Networks: A Survey*. https://arxiv.org/abs/2307.12639
 

@@ -28,6 +28,7 @@ import {
 } from 'lucide-react'
 import { Badge, Button, Card, Modal } from '../components/index.js'
 import { useAlertStore } from '../hooks/useAlertStore.jsx'
+import { controlAgent, getAgentStatus, getHealth } from '../services/api.js'
 import { classNames } from '../utils/classNames.js'
 
 // ---------------------------------------------------------------------------
@@ -720,7 +721,18 @@ function MonitorPage() {
       ))
     }
 
-    // TODO: handle msg.type === 'health' once backend emits it
+    if (msg.type === 'health') {
+      setHealth((prev) => ({
+        ...prev,
+        cpu: msg.cpu ?? prev.cpu,
+        memory: msg.memory ?? prev.memory,
+        mongodb: msg.mongodb ?? prev.mongodb,
+        chromadb: msg.chromadb ?? prev.chromadb,
+        responseTimes: msg.responseTime
+          ? [...prev.responseTimes, msg.responseTime].slice(-100)
+          : prev.responseTimes,
+      }))
+    }
   }, [appendLog])
 
   // ------------------------------------------------------------------
@@ -844,6 +856,49 @@ function MonitorPage() {
       })))
       setQueue({ length: 12, ratePerMin: 45 })
       setHealth({ responseTimes: Array.from({ length: 30 }, () => Math.round(80 + Math.random() * 120)), cpu: null, memory: null, mongodb: true, chromadb: true })
+      getAgentStatus()
+        .then((data) => {
+          if (data?.agents?.length) {
+            setAgents((prev) =>
+              prev.map((a) => {
+                const match = data.agents.find((item) => item.id === a.id)
+                if (match) {
+                  return {
+                    ...a,
+                    status: match.status,
+                    isProcessing: match.is_processing,
+                    processedCount: match.processed_count,
+                    uptimeSeconds: match.uptime_seconds,
+                    lastActivity: match.last_activity ? new Date(match.last_activity * 1000) : a.lastActivity,
+                  }
+                }
+                return a
+              }),
+            )
+          }
+          if (data?.queue) {
+            setQueue({
+              length: data.queue.length ?? 12,
+              ratePerMin: data.queue.rate_per_min ?? 45,
+            })
+          }
+        })
+        .catch(() => {})
+
+      getHealth()
+        .then((h) => {
+          if (h) {
+            setHealth((prev) => ({
+              ...prev,
+              cpu: h.cpu ?? prev.cpu,
+              memory: h.memory ?? prev.memory,
+              mongodb: h.mongodb ?? (h.database === 'connected'),
+              chromadb: h.chromadb ?? prev.chromadb,
+            }))
+          }
+        })
+        .catch(() => {})
+
       const uptimeTick = window.setInterval(() => {
         if (cancelledRef.current) { window.clearInterval(uptimeTick); return }
         const tickNow = Date.now()
@@ -886,9 +941,7 @@ function MonitorPage() {
     setControlLoading(true)
 
     try {
-      // TODO: replace with real API calls when backend exposes these endpoints.
-      // await api.post(`/api/v1/agents/${action}`, { agent_id: agent.id })
-      await new Promise((res) => window.setTimeout(res, 600)) // sim network latency
+      const updated = await controlAgent(agent.id, action).catch(() => null)
 
       const actionLabel = { start: 'started', stop: 'stopped', restart: 'restarted' }
       appendLog(makeLogEntry({
@@ -900,6 +953,15 @@ function MonitorPage() {
 
       setAgents((prev) => prev.map((a) => {
         if (a.id !== agent.id) return a
+        if (updated) {
+          return {
+            ...a,
+            status: updated.status,
+            isProcessing: updated.is_processing,
+            processedCount: updated.processed_count ?? a.processedCount,
+            lastActivity: updated.last_activity ? new Date(updated.last_activity * 1000) : new Date(),
+          }
+        }
         if (action === 'stop')    return { ...a, status: 'idle', isProcessing: false }
         if (action === 'start')   return { ...a, status: 'running', isProcessing: true }
         if (action === 'restart') return { ...a, status: 'running', isProcessing: true, lastActivity: new Date() }

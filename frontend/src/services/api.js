@@ -18,8 +18,15 @@ api.interceptors.request.use((config) => {
 api.interceptors.response.use(
   (response) => response,
   (error) => {
+    const rawDetail = error.response?.data?.detail
+    const detailMessage = Array.isArray(rawDetail)
+      ? rawDetail.map((item) => item.msg || item.message || JSON.stringify(item)).join('; ')
+      : typeof rawDetail === 'string'
+        ? rawDetail
+        : null
+
     const message =
-      error.response?.data?.detail ||
+      detailMessage ||
       error.response?.data?.message ||
       error.message ||
       'Unable to complete the request.'
@@ -32,14 +39,131 @@ export function analyzeText(text, options = {}) {
   return api.post('/api/v1/analyze', { text, options }).then((response) => response.data)
 }
 
-export function verifyClaim(claim, context = '') {
-  return api.post('/api/v1/verify', { claim, context }).then((response) => response.data)
+export function getTaskStatus(taskId) {
+  return api.get(`/api/v1/tasks/${taskId}`).then((response) => response.data)
 }
 
-export function generateCounterNarrative(claim, tone = 'Neutral', context = '') {
+/**
+ * Reusable polling utility for asynchronous backend tasks.
+ * Polls /api/v1/tasks/{taskId} until status is COMPLETED or FAILED, or timeout is reached.
+ *
+ * @param {string} taskId
+ * @param {object} [options]
+ * @param {number} [options.interval=1000] - Polling interval in ms
+ * @param {number} [options.timeout=60000] - Max polling duration in ms
+ * @param {function} [options.onProgress] - Callback on status change (receives task object)
+ * @returns {Promise<any>} Resolves with task.result or throws on error/timeout
+ */
+export async function pollTask(taskId, { interval = 1000, timeout = 60000, onProgress } = {}) {
+  const startTime = Date.now()
+
+  while (Date.now() - startTime < timeout) {
+    const task = await getTaskStatus(taskId)
+
+    if (onProgress && typeof onProgress === 'function') {
+      onProgress(task)
+    }
+
+    if (task.status === 'COMPLETED') {
+      return task.result
+    }
+
+    if (task.status === 'FAILED') {
+      throw new Error(task.error || 'Task failed during execution.')
+    }
+
+    await new Promise((resolve) => setTimeout(resolve, interval))
+  }
+
+  throw new Error(`Task ${taskId} timed out after ${timeout / 1000} seconds.`)
+}
+
+export async function verifyClaim(claim, context = '', { onProgress } = {}) {
+  const payload = {
+    claim,
+    ...(context ? { context } : {}),
+  }
+  const response = await api.post('/api/v1/verify', payload)
+  const data = response.data
+
+  // Handle immediate completion if returned directly
+  if (data?.status === 'COMPLETED' && data.result) {
+    return data.result
+  }
+
+  // Handle async task polling
+  if (data?.task_id) {
+    if (onProgress && typeof onProgress === 'function') {
+      onProgress(data)
+    }
+    return await pollTask(data.task_id, { onProgress })
+  }
+
+  return data
+}
+
+const TONE_MAP = {
+  formal: 'formal',
+  Formal: 'formal',
+  neutral: 'neutral',
+  Neutral: 'neutral',
+  persuasive: 'persuasive',
+  Persuasive: 'persuasive',
+}
+
+export async function generateCounterNarrative(
+  flaggedText,
+  tone = 'neutral',
+  context = '',
+  { onProgress } = {},
+) {
+  const normalizedTone = TONE_MAP[tone] || 'neutral'
+  const payload = {
+    flagged_text: flaggedText,
+    tone: normalizedTone,
+    ...(context ? { context } : {}),
+  }
+  const response = await api.post('/api/v1/counter-narrative', payload)
+  const data = response.data
+
+  if (data?.status === 'COMPLETED' && data.result) {
+    return data.result
+  }
+
+  if (data?.task_id) {
+    if (onProgress && typeof onProgress === 'function') {
+      onProgress(data)
+    }
+    return await pollTask(data.task_id, { onProgress })
+  }
+
+  return data
+}
+
+export function getAgentStatus() {
+  return api.get('/api/v1/agents/status').then((response) => response.data)
+}
+
+export function controlAgent(agentId, action) {
   return api
-    .post('/api/v1/counter-narrative', { claim, tone, context })
+    .post(`/api/v1/agents/${action}`, { agent_id: agentId })
     .then((response) => response.data)
+}
+
+export function getHealth() {
+  return api.get('/api/v1/health').then((response) => response.data)
+}
+
+export function getDashboardStats() {
+  return api.get('/api/v1/dashboard/stats').then((response) => response.data)
+}
+
+export function getDashboardThreats(limit = 100) {
+  return api.get('/api/v1/dashboard/threats', { params: { limit } }).then((response) => response.data)
+}
+
+export function getDashboardTrends() {
+  return api.get('/api/v1/dashboard/trends').then((response) => response.data)
 }
 
 export default api
