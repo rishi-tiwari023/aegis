@@ -1,16 +1,14 @@
 from fastapi import APIRouter
 
 from app.api.routes import (
+    alerts,
     analyze,
     auth,
+    dashboard,
     graph,
     health,
-)
-from app.api.routes import (
     tasks,
     verification,
-    alerts,
-    dashboard,
 )
 from app.api.ws import alerts as ws_alerts
 

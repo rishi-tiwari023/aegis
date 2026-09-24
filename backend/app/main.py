@@ -11,6 +11,7 @@ from app.core.auth_middleware import AuthenticationMiddleware
 from app.api.main import api_router
 from app.api.routes.websocket import broadcast_live_stream_task
 from app.api.routes.websocket import router as ws_router
+from app.core.auth_middleware import AuthenticationMiddleware
 from app.core.config import settings
 from app.core.errors import (
     generic_exception_handler,

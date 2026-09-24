@@ -1,6 +1,7 @@
+from typing import Any, Dict
+
 from fastapi import APIRouter
 from pydantic import BaseModel
-from typing import Dict, Any
 
 router = APIRouter()
 

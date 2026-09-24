@@ -1,7 +1,12 @@
+from typing import TYPE_CHECKING
+
 from bson import ObjectId
 from fastapi import Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordBearer
 from jose import JWTError, jwt
+
+if TYPE_CHECKING:
+    from app.services.persistence_service import PersistenceService
 
 from app.core.config import settings
 from app.db.mongodb import get_database

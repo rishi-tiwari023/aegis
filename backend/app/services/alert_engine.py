@@ -1,9 +1,9 @@
 import logging
-from typing import Dict, Any
+from typing import Any, Dict
 
+from app.api.ws.connection_manager import manager
 from app.core.config import settings
 from app.services.email_service import email_service
-from app.api.ws.connection_manager import manager
 
 logger = logging.getLogger(__name__)
 
