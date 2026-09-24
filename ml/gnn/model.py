@@ -1,6 +1,5 @@
 """
 Graph Neural Network & Community Detection Model
-Phase 4 Task 1 deliverable by Member 4 (Akhil Pandey)
 
 Provides Graph Attention Network (GAT) architecture definition
 and community cluster discovery for coordinated actor networks.

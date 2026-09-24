@@ -21,7 +21,6 @@ async def get_propagation_graph(
 ):
     """
     Returns nodes and edges for D3.js interactive force-directed propagation visualization.
-    Phase 4 Task 1 API endpoint built by Member 4 (Akhil Pandey).
     """
     # Sample event feed data for GNN propagation visualization
     sample_events = [

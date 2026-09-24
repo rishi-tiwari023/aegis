@@ -1,6 +1,5 @@
 """
 Propagation Graph Construction Pipeline
-Phase 4 Task 1 deliverable by Member 4 (Akhil Pandey)
 
 Converts raw social media / email threat events into structured node-edge graph topologies
 suitable for GNN inference and D3.js visualization.

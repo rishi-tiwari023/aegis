@@ -1,6 +1,5 @@
 """
 Unit tests for GNN Propagation Graph Pipeline
-Phase 5 Task 1 deliverable by Member 4 (Akhil Pandey)
 """
 
 from ml.gnn.graph_builder import PropagationGraphBuilder
