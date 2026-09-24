@@ -55,7 +55,11 @@ def first_json_ld(soup: BeautifulSoup) -> dict:
     return {}
 
 
-def extract_date(data: dict, soup: BeautifulSoup) -> str:
+def extract_date(
+    data: dict,
+    soup: BeautifulSoup,
+    url: str,
+) -> str:
     raw_date = (
         data.get("datePublished")
         or data.get("dateModified")
@@ -66,15 +70,32 @@ def extract_date(data: dict, soup: BeautifulSoup) -> str:
         time_tag = soup.find("time")
         raw_date = time_tag.get("datetime", "") if time_tag else ""
 
-    if not raw_date:
-        return ""
+    if raw_date:
+        try:
+            return datetime.fromisoformat(
+                str(raw_date).replace("Z", "+00:00")
+            ).date().isoformat()
+        except ValueError:
+            pass
 
-    try:
-        return datetime.fromisoformat(
-            str(raw_date).replace("Z", "+00:00")
-        ).date().isoformat()
-    except ValueError:
-        return str(raw_date)[:10]
+    url_match = re.search(
+        r"/factchecks/(\d{4})/([a-z]{3})/(\d{2})/",
+        url,
+        re.IGNORECASE,
+    )
+
+    if url_match:
+        year, month, day = url_match.groups()
+
+        try:
+            return datetime.strptime(
+                f"{year}-{month}-{day}",
+                "%Y-%b-%d",
+            ).date().isoformat()
+        except ValueError:
+            pass
+
+    return ""
 
 
 def extract_verdict(soup: BeautifulSoup) -> str:
@@ -137,7 +158,11 @@ def scrape_url(url: str, topic: str) -> dict:
 
     title = (
         data.get("headline")
-        or (heading.get_text(" ", strip=True) if heading else "")
+        or (
+            heading.get_text(" ", strip=True)
+            if heading
+            else ""
+        )
     )
 
     page_text = soup.get_text(" ", strip=True)
@@ -145,10 +170,14 @@ def scrape_url(url: str, topic: str) -> dict:
     return {
         "claim": title.strip(),
         "verdict": extract_verdict(soup),
-        "evidence": extract_evidence(soup, data, page_text),
+        "evidence": extract_evidence(
+            soup,
+            data,
+            page_text,
+        ),
         "source_url": url,
         "source_name": "PolitiFact",
-        "date": extract_date(data, soup),
+        "date": extract_date(data, soup, url),
         "topic": topic.lower(),
     }
 
