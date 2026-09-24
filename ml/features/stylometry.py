@@ -1,6 +1,5 @@
 """
 Stylometric Feature Extraction Pipeline
-Phase 1 Task 2 deliverable by Member 4 (Akhil Pandey)
 
 Calculates statistical and linguistic writing-style metrics:
 - Shannon Entropy (character, word, bigram)
@@ -56,10 +55,10 @@ def compute_vocabulary_richness(words: List[str]) -> Dict[str, float]:
 
 
 def compute_burstiness(sentences: List[str]) -> float:
-    \"\"\"
+    """
     Measures variance in sentence length patterns (burstiness).
     Formula: (std - mean) / (std + mean)
-    \"\"\"
+    """
     lengths = [len(re.findall(r'\b\w+\b', s.lower())) for s in sentences if s.strip()]
     if len(lengths) < 2:
         return 0.0
@@ -136,7 +135,7 @@ def extract_stylometric_features(text: str) -> Dict[str, float]:
     clean_text = text.lower()
     words = re.findall(r'\b\w+\b', clean_text)
     bigrams = [f"{words[i]}_{words[i+1]}" for i in range(len(words) - 1)]
-    sentences = re.split(r'(?<!\b\w\.\w.)(?<!\b[A-Z][a-z]\.)(?<=\.|\?|\!)\s+', text)
+    sentences = re.split(r'[.!?]+', text)
 
     # Calculate individual components
     char_ent = compute_shannon_entropy(raw_chars)

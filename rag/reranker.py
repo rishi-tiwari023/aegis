@@ -1,6 +1,5 @@
 """
 Cross-Encoder Re-Ranking Module
-Phase 2 Task 1 deliverable by Member 4 (Akhil Pandey)
 
 Re-ranks top-K vector search results using Cross-Encoder models
 to improve precise document relevance.
