@@ -135,7 +135,7 @@ def extract_stylometric_features(text: str) -> Dict[str, float]:
     clean_text = text.lower()
     words = re.findall(r'\b\w+\b', clean_text)
     bigrams = [f"{words[i]}_{words[i+1]}" for i in range(len(words) - 1)]
-    sentences = re.split(r'(?<!\b\w\.\w.)(?<!\b[A-Z][a-z]\.)(?<=\.|\?|\!)\s+', text)
+    sentences = re.split(r'[.!?]+', text)
 
     # Calculate individual components
     char_ent = compute_shannon_entropy(raw_chars)
