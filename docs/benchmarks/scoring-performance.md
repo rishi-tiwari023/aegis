@@ -1,15 +1,11 @@
 # Real-Time Risk Scoring Engine Performance Benchmark
 ## AEGIS: Stream Processing & Latency Analysis
 
-**Author:** Member 4 - Akhil Pandey  
-**Phase:** Phase 3 - Agentic Monitoring System  
-**Date:** August 22, 2026  
-
 ---
 
 ## 1. Executive Summary
 
-This benchmark evaluates the performance of the **Risk Scoring Engine (`ml/scoring/risk_engine.py`)** developed by Member 4. The engine executes composite risk scoring combining transformer detection probabilities, intent labels, and real-time stylometric feature extraction.
+This benchmark evaluates the performance of the **Risk Scoring Engine (`ml/scoring/risk_engine.py`)**. The engine executes composite risk scoring combining transformer detection probabilities, intent labels, and real-time stylometric feature extraction.
 
 Target performance goals:
 - **Throughput Target:** $\ge 10$ items scored per second

@@ -1,6 +1,5 @@
 """
 Real-Time Composite Risk Scoring Engine
-Phase 3 Task 1 deliverable by Member 4 (Akhil Pandey)
 
 Computes continuous composite threat risk scores (0-100) and severity bands
 from transformer detection scores, intent classification, and stylometry features.
