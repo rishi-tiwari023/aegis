@@ -38,6 +38,7 @@ import {
 } from 'recharts'
 import { Badge, Button, Card, Modal } from '../components/index.js'
 import { useAlertStore } from '../hooks/useAlertStore.jsx'
+import { getDashboardStats, getDashboardThreats, getDashboardTrends } from '../services/api.js'
 import {
   getDashboardHeatmap,
   getDashboardStats,
