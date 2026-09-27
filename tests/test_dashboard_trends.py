@@ -77,6 +77,7 @@ def test_get_trends_uses_weekly_format():
     add_fields = db.threats.pipeline[1]["$addFields"]
     assert add_fields["bucket"]["$dateToString"]["format"] == "%G-W%V"
 
+
 def test_get_heatmap_returns_topic_counts():
     class HeatmapCollection:
         def aggregate(self, pipeline):
@@ -104,6 +105,7 @@ def test_get_heatmap_returns_topic_counts():
         ],
         "region": [],
     }
+
 
 def test_get_trends_applies_filters():
     db = FakeDatabase()

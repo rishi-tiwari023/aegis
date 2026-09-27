@@ -52,6 +52,7 @@ async def get_dashboard_trends(
         "trends": trends,
     }
 
+
 @router.get("/heatmap", response_model=Dict[str, Any])
 async def get_dashboard_heatmap(
     persistence_service: PersistenceService = Depends(get_persistence_service),

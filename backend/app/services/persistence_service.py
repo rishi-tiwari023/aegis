@@ -1,5 +1,5 @@
 import time
-
+from datetime import datetime
 from typing import Any, Dict, List
 
 from motor.motor_asyncio import AsyncIOMotorDatabase
@@ -8,7 +8,6 @@ from pymongo import ASCENDING, DESCENDING, IndexModel
 from app.models.alert_log import AlertLog
 from app.models.threat_event import ThreatEvent
 
-from datetime import datetime
 
 def _severity_switch():
     return {
@@ -53,11 +52,12 @@ class PersistenceService:
     async def setup_indexes(self):
         threat_indexes = [
             IndexModel(
-                [("risk_score", DESCENDING), ("created_at", DESCENDING)]
+                [
+                    ("risk_score", DESCENDING),
+                    ("created_at", DESCENDING),
+                ]
             ),
-            IndexModel(
-                [("source", ASCENDING), ("created_at", DESCENDING)]
-            ),
+            IndexModel([("source", ASCENDING), ("created_at", DESCENDING)]),
             IndexModel([("content", "text")]),
             IndexModel(
                 [("created_at", ASCENDING)], expireAfterSeconds=7776000
@@ -221,7 +221,7 @@ class PersistenceService:
 
         rows = await self.threat_collection.aggregate(pipeline).to_list(None)
 
-        return [
+        result = [
             {
                 "time": row["_id"],
                 "total": row["total"],
@@ -235,7 +235,6 @@ class PersistenceService:
 
         self._set_cached(cache_key, result)
         return result
-
 
     async def get_heatmap(self) -> Dict[str, Any]:
         cache_key = "heatmap"
@@ -262,7 +261,7 @@ class PersistenceService:
 
         rows = await self.threat_collection.aggregate(pipeline).to_list(None)
 
-        return {
+        result = {
             "topic": [
                 {
                     "label": str(row["_id"]).replace("_", " ").title(),
@@ -274,8 +273,7 @@ class PersistenceService:
         }
 
         self._set_cached(cache_key, result)
-        return result    
-
+        return result
 
     async def get_stats(self) -> Dict[str, Any]:
         stats = {}
