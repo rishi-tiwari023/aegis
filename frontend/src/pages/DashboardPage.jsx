@@ -457,6 +457,7 @@ function DashboardPage() {
   const [statsError, setStatsError] = useState('')
   const [granularity, setGranularity] = useState('hourly') // hourly, daily, weekly
   const [trendView, setTrendView] = useState('total') // total, severity, source
+  const [trendData, setTrendData] = useState([])
   const [feedFilter, setFeedFilter] = useState('all') // all, high, escalated
   const [heatmapMode, setHeatmapMode] = useState('topic') // topic or region
   const [heatmapFilter, setHeatmapFilter] = useState('')
@@ -479,12 +480,17 @@ function DashboardPage() {
       const [statsData, threatsData, trendsData] = await Promise.allSettled([
         getDashboardStats(),
         getDashboardThreats(50),
-        getDashboardTrends(),
+        getDashboardTrends(granularity),
       ])
 
       if (threatsData.status === 'fulfilled' && Array.isArray(threatsData.value) && threatsData.value.length > 0) {
         setThreats(threatsData.value)
       }
+
+      if (trendsData.status === 'fulfilled' && Array.isArray(trendsData.value?.trends)) {
+        setTrendData(trendsData.value.trends)
+      }
+
 
       if (
         statsData.status === 'rejected' &&
@@ -498,7 +504,7 @@ function DashboardPage() {
     } finally {
       setIsLoading(false)
     }
-  }, [])
+  }, [granularity])
 
   useEffect(() => {
     let isMounted = true
@@ -508,7 +514,7 @@ function DashboardPage() {
         const [statsData, threatsData, trendsData, heatmapDataResult] = await Promise.allSettled([
           getDashboardStats(),
           getDashboardThreats(50),
-          getDashboardTrends(),
+          getDashboardTrends(granularity),
           getDashboardHeatmap(),
         ])
 
@@ -516,6 +522,9 @@ function DashboardPage() {
 
         if (threatsData.status === 'fulfilled' && Array.isArray(threatsData.value) && threatsData.value.length > 0) {
           setThreats(threatsData.value)
+        }
+        if (trendsData.status === 'fulfilled' && Array.isArray(trendsData.value?.trends)) {
+          setTrendData(trendsData.value.trends)
         }
 
         if (heatmapDataResult.status === 'fulfilled') {
@@ -551,7 +560,7 @@ function DashboardPage() {
     return () => {
       isMounted = false
     }
-  }, [heatmapMode])
+  }, [heatmapMode, granularity])
 
   // -------------------------------------------------------------------------
   // 2. Live WebSocket Integration
@@ -692,41 +701,13 @@ function DashboardPage() {
   // 5. Computed Temporal Trend Data (Recharts Area)
   // -------------------------------------------------------------------------
 
-  const temporalTrendData = useMemo(() => {
-    if (granularity === 'daily') {
-      return [
-        { time: 'Mon', total: 64, critical: 12, high: 22, telegram: 34, twitter: 20 },
-        { time: 'Tue', total: 82, critical: 18, high: 28, telegram: 42, twitter: 28 },
-        { time: 'Wed', total: 75, critical: 14, high: 26, telegram: 39, twitter: 25 },
-        { time: 'Thu', total: 98, critical: 24, high: 38, telegram: 55, twitter: 32 },
-        { time: 'Fri', total: 115, critical: 29, high: 44, telegram: 68, twitter: 36 },
-        { time: 'Sat', total: 88, critical: 16, high: 30, telegram: 48, twitter: 28 },
-        { time: 'Sun', total: 104, critical: 22, high: 41, telegram: 59, twitter: 33 },
-      ]
-    }
+const temporalTrendData = useMemo(() => {
+  if (Array.isArray(trendData) && trendData.length > 0) {
+    return trendData
+  }
 
-    if (granularity === 'weekly') {
-      return [
-        { time: 'Week 1', total: 420, critical: 92, high: 145, telegram: 220, twitter: 140 },
-        { time: 'Week 2', total: 530, critical: 114, high: 185, telegram: 280, twitter: 175 },
-        { time: 'Week 3', total: 610, critical: 135, high: 210, telegram: 325, twitter: 205 },
-        { time: 'Week 4', total: 720, critical: 165, high: 260, telegram: 390, twitter: 240 },
-      ]
-    }
-
-    // Default: Hourly (24 hours)
-    const hours = ['00:00', '03:00', '06:00', '09:00', '12:00', '15:00', '18:00', '21:00']
-    const baseMultiplier = Math.max(1, Math.round(threats.length / 5))
-
-    return hours.map((hour, idx) => ({
-      time: hour,
-      total: (12 + idx * 3 + (idx % 2 === 0 ? 8 : -4)) * baseMultiplier,
-      critical: Math.max(2, Math.round((3 + idx * 1.2) * baseMultiplier)),
-      high: Math.max(4, Math.round((6 + idx * 1.5) * baseMultiplier)),
-      telegram: Math.max(6, Math.round((8 + idx * 2.1) * baseMultiplier)),
-      twitter: Math.max(4, Math.round((5 + idx * 1.2) * baseMultiplier)),
-    }))
-  }, [granularity, threats.length])
+  return []
+}, [trendData])
 
   // -------------------------------------------------------------------------
   // 6. Threat Action Handlers

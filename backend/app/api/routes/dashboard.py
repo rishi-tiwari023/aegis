@@ -30,8 +30,31 @@ async def get_dashboard_threats(
 
 @router.get("/trends", response_model=Dict[str, Any])
 async def get_dashboard_trends(
+    granularity: str = "hourly",
+    source: str | None = None,
+    min_risk: float | None = None,
+    max_risk: float | None = None,
+    start_time: str | None = None,
+    end_time: str | None = None,
     persistence_service: PersistenceService = Depends(get_persistence_service),
 ) -> Dict[str, Any]:
-    """Get trends data (Placeholder, can be combined with stats)."""
-    stats = await persistence_service.get_stats()
-    return {"trends": stats.get("threats_per_hour", [])}
+    """Get temporal threat trend data for the dashboard."""
+    trends = await persistence_service.get_trends(
+        granularity=granularity,
+        source=source,
+        min_risk=min_risk,
+        max_risk=max_risk,
+        start_time=start_time,
+        end_time=end_time,
+    )
+    return {
+        "granularity": granularity,
+        "trends": trends,
+    }
+
+@router.get("/heatmap", response_model=Dict[str, Any])
+async def get_dashboard_heatmap(
+    persistence_service: PersistenceService = Depends(get_persistence_service),
+) -> Dict[str, Any]:
+    """Get threat heatmap aggregation data."""
+    return await persistence_service.get_heatmap()
