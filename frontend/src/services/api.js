@@ -166,4 +166,8 @@ export function getDashboardTrends() {
   return api.get('/api/v1/dashboard/trends').then((response) => response.data)
 }
 
+export function getDashboardHeatmap() {
+  return api.get('/api/v1/dashboard/heatmap').then((response) => response.data)
+}
+
 export default api

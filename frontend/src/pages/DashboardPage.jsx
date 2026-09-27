@@ -30,6 +30,8 @@ import {
   Pie,
   PieChart,
   ResponsiveContainer,
+  Scatter,
+  ScatterChart,
   Tooltip,
   XAxis,
   YAxis,
@@ -37,6 +39,12 @@ import {
 import { Badge, Button, Card, Modal } from '../components/index.js'
 import { useAlertStore } from '../hooks/useAlertStore.jsx'
 import { getDashboardStats, getDashboardThreats, getDashboardTrends } from '../services/api.js'
+import {
+  getDashboardHeatmap,
+  getDashboardStats,
+  getDashboardThreats,
+  getDashboardTrends,
+} from '../services/api.js'
 import { classNames } from '../utils/classNames.js'
 
 // ---------------------------------------------------------------------------
@@ -50,6 +58,23 @@ const RISK_COLORS = {
   MEDIUM: '#f59e0b', // amber-500
   HIGH: '#f97316', // orange-500
   CRITICAL: '#ef4444', // red-500
+}
+
+const DEFAULT_HEATMAP_DATA = {
+  topic: [
+    { label: 'Disinformation', 'North America': 42, Europe: 54, APAC: 66, 'Middle East': 48, LATAM: 28 },
+    { label: 'Phishing', 'North America': 61, Europe: 58, APAC: 72, 'Middle East': 64, LATAM: 46 },
+    { label: 'Propaganda', 'North America': 39, Europe: 70, APAC: 52, 'Middle East': 60, LATAM: 36 },
+    { label: 'Botnet', 'North America': 48, Europe: 46, APAC: 78, 'Middle East': 56, LATAM: 44 },
+    { label: 'Brand Abuse', 'North America': 31, Europe: 34, APAC: 44, 'Middle East': 40, LATAM: 30 },
+  ],
+  region: [
+    { label: 'North America', Disinformation: 42, Phishing: 61, Propaganda: 39, Botnet: 48, 'Brand Abuse': 31 },
+    { label: 'Europe', Disinformation: 54, Phishing: 58, Propaganda: 70, Botnet: 46, 'Brand Abuse': 34 },
+    { label: 'APAC', Disinformation: 66, Phishing: 72, Propaganda: 52, Botnet: 78, 'Brand Abuse': 44 },
+    { label: 'Middle East', Disinformation: 48, Phishing: 64, Propaganda: 60, Botnet: 56, 'Brand Abuse': 40 },
+    { label: 'LATAM', Disinformation: 28, Phishing: 46, Propaganda: 36, Botnet: 44, 'Brand Abuse': 30 },
+  ],
 }
 
 const INITIAL_BASELINE_THREATS = [
@@ -193,6 +218,31 @@ function getRiskCategory(rawScore) {
   if (score >= 70) return { category: 'HIGH', variant: 'danger', score, color: RISK_COLORS.HIGH }
   if (score >= 30) return { category: 'MEDIUM', variant: 'warning', score, color: RISK_COLORS.MEDIUM }
   return { category: 'LOW', variant: 'success', score, color: RISK_COLORS.LOW }
+}
+
+function getHeatColor(value, maxValue = 100) {
+  const normalized = Math.min(Math.max(value / maxValue, 0), 1)
+  const hue = 120 - normalized * 120
+  return `hsla(${hue}, 68%, ${45 + normalized * 12}%, 0.9)`
+}
+
+function normalizeHeatmapPayload(rawHeatmap, defaultMode = 'topic') {
+  if (!rawHeatmap) return DEFAULT_HEATMAP_DATA[defaultMode]
+
+  if (Array.isArray(rawHeatmap)) {
+    const [firstEntry] = rawHeatmap
+    if (firstEntry && typeof firstEntry === 'object' && Array.isArray(firstEntry.values)) {
+      return rawHeatmap
+    }
+    return rawHeatmap
+  }
+
+  if (Array.isArray(rawHeatmap.data)) return rawHeatmap.data
+  if (Array.isArray(rawHeatmap.topic)) return rawHeatmap.topic
+  if (Array.isArray(rawHeatmap.region)) return rawHeatmap.region
+  if (Array.isArray(rawHeatmap.rows)) return rawHeatmap.rows
+
+  return DEFAULT_HEATMAP_DATA[defaultMode]
 }
 
 // ---------------------------------------------------------------------------
@@ -409,6 +459,10 @@ function DashboardPage() {
   const [granularity, setGranularity] = useState('hourly') // hourly, daily, weekly
   const [trendView, setTrendView] = useState('total') // total, severity, source
   const [feedFilter, setFeedFilter] = useState('all') // all, high, escalated
+  const [heatmapMode, setHeatmapMode] = useState('topic') // topic or region
+  const [heatmapFilter, setHeatmapFilter] = useState('')
+  const [heatmapData, setHeatmapData] = useState(DEFAULT_HEATMAP_DATA.topic)
+  const [heatmapError, setHeatmapError] = useState('')
   const [acknowledgedAlerts, setAcknowledgedAlerts] = useState(new Set())
 
   const { pushCritical } = useAlertStore()
@@ -452,16 +506,26 @@ function DashboardPage() {
 
     async function initializeDashboard() {
       try {
-        const [statsData, threatsData, trendsData] = await Promise.allSettled([
+        const [statsData, threatsData, trendsData, heatmapDataResult] = await Promise.allSettled([
           getDashboardStats(),
           getDashboardThreats(50),
           getDashboardTrends(),
+          getDashboardHeatmap(),
         ])
 
         if (!isMounted) return
 
         if (threatsData.status === 'fulfilled' && Array.isArray(threatsData.value) && threatsData.value.length > 0) {
           setThreats(threatsData.value)
+        }
+
+        if (heatmapDataResult.status === 'fulfilled') {
+          const nextHeatmap = normalizeHeatmapPayload(heatmapDataResult.value, heatmapMode)
+          if (nextHeatmap && nextHeatmap.length) {
+            setHeatmapData(nextHeatmap)
+          }
+        } else {
+          setHeatmapError('Heatmap backend unavailable. Showing local density fallback.')
         }
 
         if (
@@ -474,6 +538,7 @@ function DashboardPage() {
       } catch (err) {
         if (isMounted) {
           setStatsError(err.message || 'Unable to sync dashboard telemetry.')
+          setHeatmapError('Heatmap backend unavailable. Showing local density fallback.')
         }
       } finally {
         if (isMounted) {
@@ -487,7 +552,7 @@ function DashboardPage() {
     return () => {
       isMounted = false
     }
-  }, [])
+  }, [heatmapMode])
 
   // -------------------------------------------------------------------------
   // 2. Live WebSocket Integration
@@ -688,8 +753,67 @@ function DashboardPage() {
     if (feedFilter === 'escalated') {
       return visibleThreats.filter((t) => t.status === 'escalated')
     }
+    if (heatmapFilter) {
+      const normalizedFilter = heatmapFilter.toLowerCase()
+      return visibleThreats.filter((t) => {
+        const matchString = `${t.intent || ''} ${t.attribution || ''} ${t.source || ''}`.toLowerCase()
+        return matchString.includes(normalizedFilter)
+      })
+    }
     return visibleThreats
-  }, [feedFilter, threats])
+  }, [feedFilter, heatmapFilter, threats])
+
+  const heatmapMatrix = useMemo(() => {
+    const rows = heatmapMode === 'topic' ? DEFAULT_HEATMAP_DATA.topic : DEFAULT_HEATMAP_DATA.region
+    const sourceData = normalizeHeatmapPayload(heatmapData, heatmapMode)
+    const activeRows = sourceData && sourceData.length ? sourceData : rows
+
+    const rowLabels = activeRows.map((row) => String(row.label || row.topic || row.region || row.name || 'Unknown'))
+    const columnLabels = Array.from(
+      new Set(
+        activeRows.flatMap((row) =>
+          Object.keys(row).filter((key) => !['label', 'topic', 'region', 'name', 'value'].includes(key)),
+        ),
+      ),
+    )
+
+    const xValues = columnLabels.length ? columnLabels : ['North America', 'Europe', 'APAC', 'Middle East', 'LATAM']
+    const yValues = rowLabels.length ? rowLabels : ['Disinformation', 'Phishing', 'Propaganda', 'Botnet', 'Brand Abuse']
+
+    const points = []
+    activeRows.forEach((row, yIndex) => {
+      xValues.forEach((columnName, xIndex) => {
+        const rawValue = row[columnName]
+        const numericValue = Number(rawValue)
+        if (!Number.isFinite(numericValue)) return
+        points.push({
+          x: xIndex,
+          y: yIndex,
+          z: numericValue,
+          value: numericValue,
+          label: row.label || row.topic || row.region || row.name || columnName,
+          columnName,
+          rowLabel: yValues[yIndex],
+          columnLabel: columnName,
+        })
+      })
+    })
+
+    return {
+      points,
+      xValues,
+      yValues,
+      maxValue: Math.max(100, ...points.map((point) => point.value)),
+    }
+  }, [heatmapData, heatmapMode])
+
+  function handleHeatmapClick(payload) {
+    if (!payload?.columnLabel && !payload?.rowLabel) return
+    const nextFilter = payload.columnLabel || payload.rowLabel || payload.label
+    if (!nextFilter) return
+    setHeatmapFilter(nextFilter)
+    setFeedFilter('all')
+  }
 
   // -------------------------------------------------------------------------
   // 7. Recent Critical Alerts (Top-5 for alert panel)
@@ -1089,6 +1213,119 @@ function DashboardPage() {
           </div>
         </Card>
       </div>
+
+      <Card className="w-full">
+        <div className="flex flex-col gap-4 border-b border-slate-200 pb-4 dark:border-slate-800 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h2 className="text-lg font-bold">Threat Density Heatmap</h2>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              Density by topic category or geographic region, with click-to-filter threat review
+            </p>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <div className="flex items-center rounded-lg border border-slate-200 bg-slate-50 p-1 dark:border-slate-800 dark:bg-slate-950">
+              {['topic', 'region'].map((mode) => (
+                <button
+                  className={classNames(
+                    'rounded px-2.5 py-1 text-xs font-semibold capitalize transition',
+                    heatmapMode === mode
+                      ? 'bg-white text-slate-900 shadow-sm dark:bg-slate-800 dark:text-slate-100'
+                      : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200',
+                  )}
+                  key={mode}
+                  onClick={() => {
+                    setHeatmapMode(mode)
+                    setHeatmapFilter('')
+                  }}
+                  type="button"
+                >
+                  By {mode === 'topic' ? 'Topic' : 'Region'}
+                </button>
+              ))}
+            </div>
+            {heatmapFilter && (
+              <button
+                className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-semibold text-slate-600 hover:text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:text-slate-100"
+                onClick={() => setHeatmapFilter('')}
+                type="button"
+              >
+                Clear filter
+              </button>
+            )}
+          </div>
+        </div>
+
+        {heatmapError && (
+          <div className="mt-3 rounded-lg border border-warning-200 bg-warning-50 p-2 text-xs text-warning-800 dark:border-warning-800 dark:bg-warning-950/50 dark:text-warning-200">
+            {heatmapError}
+          </div>
+        )}
+
+        <div className="mt-6 h-[280px] w-full">
+          <ResponsiveContainer height="100%" width="100%">
+            <ScatterChart margin={{ top: 20, right: 10, left: -10, bottom: 26 }}>
+              <CartesianGrid strokeDasharray="3 3" opacity={0.15} />
+              <XAxis
+                allowDuplicatedCategory={false}
+                dataKey="x"
+                domain={[0, Math.max(0, heatmapMatrix.xValues.length - 1)]}
+                name="dimension"
+                tickFormatter={(value) => heatmapMatrix.xValues[value] || ''}
+                tick={{ fontSize: 10 }}
+                type="number"
+              />
+              <YAxis
+                allowDuplicatedCategory={false}
+                dataKey="y"
+                domain={[0, Math.max(0, heatmapMatrix.yValues.length - 1)]}
+                name="group"
+                tickFormatter={(value) => heatmapMatrix.yValues[value] || ''}
+                tick={{ fontSize: 10 }}
+                type="number"
+              />
+              <Tooltip
+                cursor={{ strokeDasharray: '4 4', stroke: '#94a3b8' }}
+                content={({ active, payload }) => {
+                  if (!active || !payload || !payload.length) return null
+                  const cell = payload[0].payload
+                  return (
+                    <div className="rounded-lg border border-slate-200 bg-white p-2.5 text-xs shadow-md dark:border-slate-800 dark:bg-slate-900">
+                      <div className="font-bold text-slate-900 dark:text-slate-100">{cell.rowLabel}</div>
+                      <div className="mt-1 text-slate-600 dark:text-slate-300">{cell.columnLabel}</div>
+                      <div className="mt-1 font-bold text-primary-600 dark:text-primary-400">{cell.value} threat density</div>
+                    </div>
+                  )
+                }}
+              />
+              <Scatter
+                data={heatmapMatrix.points}
+                fill="#6366f1"
+                onClick={(payload) => handleHeatmapClick(payload?.payload || payload)}
+                shape={(props) => {
+                  const { cx, cy, payload } = props
+                  if (!payload) return null
+                  const size = 26
+                  return (
+                    <rect
+                      className="cursor-pointer transition-all duration-200"
+                      fill={getHeatColor(payload.value, heatmapMatrix.maxValue)}
+                      height={size}
+                      onClick={() => handleHeatmapClick(payload)}
+                      rx={7}
+                      stroke={heatmapFilter === payload.columnLabel || heatmapFilter === payload.rowLabel ? '#0f172a' : 'rgba(148,163,184,0.65)'}
+                      strokeWidth={heatmapFilter === payload.columnLabel || heatmapFilter === payload.rowLabel ? 1.5 : 1}
+                      width={size * 1.4}
+                      x={cx - size * 0.7}
+                      y={cy - size / 2}
+                    />
+                  )
+                }}
+              />
+            </ScatterChart>
+          </ResponsiveContainer>
+        </div>
+      </Card>
 
       {/* BOTTOM ROW: Full-Width Temporal Trend Chart */}
       <Card className="w-full">
