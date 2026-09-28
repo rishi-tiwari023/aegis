@@ -259,51 +259,60 @@ Implement safeguards against:
  Overconfident conclusions
  Conflicting evidence being hidden
  Off-topic responses
-                     AEGIS INPUT
-                         │
-                         ▼
+
+### Phase 2 Architecture
+
+```text
+                    AEGIS INPUT
+                         |
+                         v
                  AI/Human Detector
-                         │
-                         ▼
+                         |
+                         v
                   Intent Classifier
-                         │
-                    ┌────┴────┐
-                    │         │
-                 Neutral    Flagged
-                              │
-                              ▼
-                       Claim Extraction
-                              │
-                              ▼
-                    Real-Time Search
-                              │
-                    ┌─────────┴─────────┐
-                    ▼                   ▼
-              Recent News        Official Sources
-                    │                   │
-                    └─────────┬─────────┘
-                              ▼
-                       Evidence Ranking
-                              │
-                              ▼
-                       Amazon Bedrock
-                              │
-                              ▼
-                    Evidence Verification
-                              │
-             ┌────────────────┼────────────────┐
-             ▼                ▼                ▼
-         Supported       Contradicted      Unverifiable
-             │                │                │
-             └────────────────┼────────────────┘
-                              ▼
-                    Counter-Narrative
-                              │
-                              ▼
-                    Validated Citations
-                              │
-                              ▼
+                         |
+                  +------+------+
+                  |             |
+               Neutral        Flagged
+                                |
+                                v
+                         Claim Extraction
+                                |
+                                v
+                       Real-Time Search
+                                |
+                    +-----------+-----------+
+                    |                       |
+                    v                       v
+              Recent News           Official Sources
+                    |                       |
+                    +-----------+-----------+
+                                |
+                                v
+                         Evidence Ranking
+                                |
+                                v
+                         Amazon Bedrock
+                                |
+                                v
+                     Evidence Verification
+                                |
+              +-----------------+-----------------+
+              |                 |                 |
+              v                 v                 v
+          Supported        Contradicted      Unverifiable
+              |                 |                 |
+              +-----------------+-----------------+
+                                |
+                                v
+                     Counter-Narrative
+                                |
+                                v
+                     Validated Citations
+                                |
+                                v
                          AEGIS Output
+```
 
 ## Phase 3 - Agentic Monitoring System `Aug 10 - Sep 6` _(4 weeks)_
 
