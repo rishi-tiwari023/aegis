@@ -88,34 +88,222 @@
 |:--|:-----|:--------|
 | 1 | Counter-narrative generator (LLaMA 3 / local LLM) | Evidence-based rebuttals using RAG context; prompt engineering for factual, cited responses |
 
-### TODO - Task 1: Counter-narrative generator
+## Phase 2 — Real-Time Evidence Verification & Counter-Narratives
+**Jul 13 – Aug 9 (4 weeks)**
 
-- [ ] Set up local LLM inference:
-  - [ ] Install Ollama or vLLM for serving LLaMA 3 (8B or 70B depending on hardware)
-  - [ ] Test basic inference: verify model loads and generates coherent text
-  - [ ] Benchmark inference speed: tokens/sec, time-to-first-token
-  - [ ] Write setup guide for team: `docs/setup/local-llm.md`
-- [ ] Design prompt templates for counter-narrative generation:
-  - [ ] System prompt: role definition ("You are a fact-checker generating evidence-based rebuttals...")
-  - [ ] Context injection: slot for RAG-retrieved evidence documents
-  - [ ] Output format specification: structured response with claims, evidence, citations
-  - [ ] Create templates for different tones: formal, neutral, persuasive
-- [ ] Implement counter-narrative generation module (`ml/counter_narrative/generator.py`):
-  - [ ] Input: flagged text + RAG-retrieved context documents
-  - [ ] Process: construct prompt -> call local LLM -> parse structured output
-  - [ ] Output: `{ counter_narrative: str, citations: list, evidence_strength: float }`
-- [ ] Integrate with Member 3's ChromaDB retrieval:
-  - [ ] Receive top-K relevant documents from RAG pipeline
-  - [ ] Format documents as context for LLM prompt
-  - [ ] Ensure citations reference actual retrieved source documents
-- [ ] Evaluate counter-narrative quality:
-  - [ ] Fluency: readability score (Flesch-Kincaid, automated grammar check)
-  - [ ] Factual accuracy: manual review on 100+ test cases (does it cite correct evidence?)
-  - [ ] Citation correctness: verify all citations point to real sources from the knowledge base
-  - [ ] Hallucination detection: check for fabricated claims or made-up sources
-- [ ] Implement guardrails: prevent the LLM from generating harmful, biased, or off-topic content
+| # | Task | Details |
+|---|---|---|
+| 1 | Real-time evidence retrieval | Search current web/news sources for evidence related to flagged claims |
+| 2 | Evidence collection & ranking | Collect relevant sources, extract useful evidence, and capture source URL, title, publication date, and retrieval time |
+| 3 | Bedrock LLM integration | Use Amazon Bedrock with a suitable foundation model for evidence-grounded analysis and response generation |
+| 4 | Evidence verification | Compare the flagged claim against retrieved evidence and determine whether it is supported, contradicted, partially supported, currently unverifiable, or has conflicting evidence |
+| 5 | Counter-narrative generator | Generate a factual, evidence-grounded response using the retrieved evidence |
+| 6 | Citation system | Ensure every factual claim and citation points to an actual retrieved source |
+| 7 | Conflicting/insufficient evidence handling | Detect conflicting sources and avoid forcing an unsupported verdict when evidence is insufficient or contradictory |
+| 8 | Evaluation | Evaluate factual accuracy, evidence relevance, citation correctness, freshness, and hallucination rate |
+| 9 | Guardrails | Prevent fabricated sources, unsupported claims, misleading conclusions, and off-topic responses |
 
----
+### TODO - Task 1: Real-Time Evidence Verification & Counter-Narrative
+
+#### 1. Real-Time Evidence Retrieval
+
+- [ ] Select and configure a real-time web/news search or grounding provider
+- [ ] Accept flagged claims from the AEGIS detection pipeline
+- [ ] Generate appropriate search queries from flagged claims
+- [ ] Retrieve current and relevant sources
+- [ ] Prioritize authoritative and recent sources
+- [ ] Capture source metadata:
+  - Source name
+  - Title
+  - URL
+  - Publication date
+  - Retrieval timestamp
+  - Relevant content/snippet
+
+#### 2. Evidence Processing
+
+- [ ] Remove irrelevant search results
+- [ ] Extract evidence relevant to the specific claim
+- [ ] Preserve the relationship between evidence and its original source
+- [ ] Rank evidence based on:
+  - Relevance
+  - Source authority
+  - Recency
+  - Agreement/disagreement with the claim
+- [ ] Prevent older information from being treated as equivalent to current information for rapidly changing subjects
+
+#### 3. Amazon Bedrock Integration
+
+- [ ] Configure Amazon Bedrock for AEGIS
+- [ ] Select a suitable foundation model
+- [ ] Implement inference through the Bedrock API
+- [ ] Send the flagged claim together with retrieved evidence
+- [ ] Ensure retrieved evidence is used as the grounding context rather than relying solely on pretrained knowledge
+
+#### 4. Evidence Verification
+
+The system should classify claims into:
+
+```text
+SUPPORTED
+CONTRADICTED
+PARTIALLY_SUPPORTED
+UNVERIFIABLE
+CONFLICTING_EVIDENCE
+```
+ Do not force a definitive conclusion when retrieved evidence is insufficient
+ Clearly distinguish verified evidence from uncertainty
+5. Counter-Narrative Generation
+
+Implement:
+
+ml/counter_narrative/generator.py
+
+Input:
+
+flagged_text
+retrieved_evidence
+
+Output:
+
+{
+  "verdict": "CONTRADICTED",
+  "counter_narrative": "...",
+  "citations": [],
+  "evidence_strength": 0.91
+}
+ Directly address the flagged claim
+ Use retrieved evidence as the factual basis
+ Avoid unsupported factual assertions
+ Clearly communicate uncertainty when evidence is insufficient
+ Prevent fabricated sources and citations
+6. Citation Validation
+ Verify that every generated citation corresponds to an actual retrieved source
+ Verify that the cited URL exists in the retrieved evidence
+ Verify that the cited evidence supports the associated statement
+ Preserve source metadata with the final response
+
+Validation flow:
+
+Generated Citation
+        ↓
+Retrieved Source Exists?
+        ↓
+URL Matches?
+        ↓
+Evidence Supports Statement?
+        ↓
+Valid Citation
+7. Current Information & Source Freshness
+
+For rapidly changing subjects such as:
+
+Breaking news
+Current events
+Technology releases
+Software versions
+Company announcements
+Current policies
+
+prioritize recent evidence.
+
+Store:
+
+{
+  "published_at": "...",
+  "retrieved_at": "...",
+  "source": "...",
+  "url": "..."
+}
+ Use publication date when available
+ Record retrieval timestamp
+ Distinguish current information from historical information
+ Avoid presenting outdated information as current
+8. Conflicting Evidence
+
+When sources disagree:
+
+Source A → Claim is supported
+Source B → Claim is contradicted
+ Detect conflicting evidence
+ Do not force a definitive conclusion
+ Return CONFLICTING_EVIDENCE
+ Present the relevant disagreement with citations
+9. Evaluation
+
+Create a test set of 100+ claims covering:
+
+Current news
+Technology
+Public claims
+Phishing-related claims
+Propaganda-related claims
+
+Evaluate:
+
+ Factual accuracy
+ Evidence relevance
+ Source freshness
+ Citation correctness
+ Hallucination rate
+ Verdict correctness
+ Counter-narrative quality
+10. Guardrails
+
+Implement safeguards against:
+
+ Fabricated sources
+ Fabricated URLs
+ Unsupported factual claims
+ Outdated evidence being presented as current
+ Overconfident conclusions
+ Conflicting evidence being hidden
+ Off-topic responses
+                     AEGIS INPUT
+                         │
+                         ▼
+                 AI/Human Detector
+                         │
+                         ▼
+                  Intent Classifier
+                         │
+                    ┌────┴────┐
+                    │         │
+                 Neutral    Flagged
+                              │
+                              ▼
+                       Claim Extraction
+                              │
+                              ▼
+                    Real-Time Search
+                              │
+                    ┌─────────┴─────────┐
+                    ▼                   ▼
+              Recent News        Official Sources
+                    │                   │
+                    └─────────┬─────────┘
+                              ▼
+                       Evidence Ranking
+                              │
+                              ▼
+                       Amazon Bedrock
+                              │
+                              ▼
+                    Evidence Verification
+                              │
+             ┌────────────────┼────────────────┐
+             ▼                ▼                ▼
+         Supported       Contradicted      Unverifiable
+             │                │                │
+             └────────────────┼────────────────┘
+                              ▼
+                    Counter-Narrative
+                              │
+                              ▼
+                    Validated Citations
+                              │
+                              ▼
+                         AEGIS Output
 
 ## Phase 3 - Agentic Monitoring System `Aug 10 - Sep 6` _(4 weeks)_
 
