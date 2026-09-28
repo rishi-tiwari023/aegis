@@ -131,7 +131,9 @@ class PersistenceService:
         limit: int = 30,
     ) -> List[Dict[str, Any]]:
         allowed_granularities = {"hourly", "daily", "weekly"}
-        normalized_granularity = granularity.lower() if granularity else "daily"
+        normalized_granularity = (
+            granularity.lower() if granularity else "daily"
+        )
         if normalized_granularity not in allowed_granularities:
             normalized_granularity = "daily"
 
@@ -194,10 +196,22 @@ class PersistenceService:
                             }
                         },
                         "telegram": {
-                            "$sum": {"$cond": [{"$eq": ["$source", "telegram"]}, 1, 0]}
+                            "$sum": {
+                                "$cond": [
+                                    {"$eq": ["$source", "telegram"]},
+                                    1,
+                                    0,
+                                ]
+                            }
                         },
                         "twitter": {
-                            "$sum": {"$cond": [{"$eq": ["$source", "twitter"]}, 1, 0]}
+                            "$sum": {
+                                "$cond": [
+                                    {"$eq": ["$source", "twitter"]},
+                                    1,
+                                    0,
+                                ]
+                            }
                         },
                     }
                 },
