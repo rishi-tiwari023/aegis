@@ -189,8 +189,10 @@ export function getDashboardThreats(limit = 100) {
   return api.get('/api/v1/dashboard/threats', { params: { limit } }).then((response) => response.data)
 }
 
-export function getDashboardTrends() {
-  return api.get('/api/v1/dashboard/trends').then((response) => response.data)
+export function getDashboardTrends(granularity = 'hourly') {
+  return api
+    .get('/api/v1/dashboard/trends', { params: { granularity } })
+    .then((response) => response.data)
 }
 
 export function getDashboardHeatmap() {

@@ -51,3 +51,4 @@ package-lock.json
 *.sqlite3
 mongo-data/
 chroma-data/
+rag/evaluation_results/

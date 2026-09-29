@@ -470,6 +470,7 @@ function DashboardPage() {
   const [statsError, setStatsError] = useState('')
   const [granularity, setGranularity] = useState('hourly') // hourly, daily, weekly
   const [trendView, setTrendView] = useState('total') // total, severity, source
+  const [trendData, setTrendData] = useState([])
   const [feedFilter, setFeedFilter] = useState('all') // all, high, escalated
   const [heatmapMode, setHeatmapMode] = useState('topic') // topic or region
   const [heatmapFilter, setHeatmapFilter] = useState('')
@@ -501,7 +502,7 @@ function DashboardPage() {
       const [statsData, threatsData, trendsData] = await Promise.allSettled([
         getDashboardStats(),
         getDashboardThreats(50),
-        getDashboardTrends(),
+        getDashboardTrends(granularity),
       ])
 
       if (threatsData.status === 'fulfilled' && Array.isArray(threatsData.value) && threatsData.value.length > 0) {
@@ -527,7 +528,7 @@ function DashboardPage() {
     } finally {
       setIsLoading(false)
     }
-  }, [])
+  }, [granularity])
 
   useEffect(() => {
     let isMounted = true
@@ -537,7 +538,7 @@ function DashboardPage() {
         const [statsData, threatsData, trendsData, heatmapDataResult] = await Promise.allSettled([
           getDashboardStats(),
           getDashboardThreats(50),
-          getDashboardTrends(),
+          getDashboardTrends(granularity),
           getDashboardHeatmap(),
         ])
 
@@ -545,6 +546,9 @@ function DashboardPage() {
 
         if (threatsData.status === 'fulfilled' && Array.isArray(threatsData.value) && threatsData.value.length > 0) {
           setThreats(threatsData.value)
+        }
+        if (trendsData.status === 'fulfilled' && Array.isArray(trendsData.value?.trends)) {
+          setTrendData(trendsData.value.trends)
         }
 
         if (trendsData.status === 'fulfilled') {
@@ -587,7 +591,7 @@ function DashboardPage() {
     return () => {
       isMounted = false
     }
-  }, [heatmapMode])
+  }, [heatmapMode, granularity])
 
   // -------------------------------------------------------------------------
   // 2. Live WebSocket Integration

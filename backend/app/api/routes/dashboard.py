@@ -30,9 +30,12 @@ async def get_dashboard_threats(
 
 @router.get("/trends", response_model=List[Dict[str, Any]])
 async def get_dashboard_trends(
-    granularity: str = Query(
+granularity: str = Query(
         default="daily", pattern="^(hourly|daily|weekly)$"
     ),
+    source: str | None = None,
+    min_risk: float | None = None,
+    max_risk: float | None = None,
     start_date: Optional[str] = None,
     end_date: Optional[str] = None,
     limit: int = Query(default=30, ge=1, le=180),
@@ -46,3 +49,10 @@ async def get_dashboard_trends(
         limit=limit,
     )
     return series
+
+@router.get("/heatmap", response_model=Dict[str, Any])
+async def get_dashboard_heatmap(
+    persistence_service: PersistenceService = Depends(get_persistence_service),
+) -> Dict[str, Any]:
+    """Get threat heatmap aggregation data."""
+    return await persistence_service.get_heatmap()
