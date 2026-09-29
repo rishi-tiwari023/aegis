@@ -20,6 +20,7 @@
     "react": "^19.3.0",
     "react-dom": "^19.3.0",
     "react-router-dom": "^7.18.3",
+    "react-transition-group": "^4.4.5",
     "recharts": "^3.10.1"
   },
   "devDependencies": {

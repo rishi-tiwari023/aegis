@@ -1,6 +1,6 @@
 import time
 from datetime import datetime
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
 from motor.motor_asyncio import AsyncIOMotorDatabase
 from pymongo import ASCENDING, DESCENDING, IndexModel
@@ -328,6 +328,118 @@ class PersistenceService:
         ).to_list(None)
 
         return stats
+
+    async def get_dashboard_trends(
+        self,
+        granularity: str = "daily",
+        start_date: Optional[str] = None,
+        end_date: Optional[str] = None,
+        limit: int = 30,
+    ) -> List[Dict[str, Any]]:
+        allowed_granularities = {"hourly", "daily", "weekly"}
+        normalized_granularity = (
+            granularity.lower() if granularity else "daily"
+        )
+        if normalized_granularity not in allowed_granularities:
+            normalized_granularity = "daily"
+
+        date_format = {
+            "hourly": "%Y-%m-%d %H:00",
+            "daily": "%Y-%m-%d",
+            "weekly": "%Y-W%V",
+        }[normalized_granularity]
+
+        pipeline: List[Dict[str, Any]] = []
+        filters: Dict[str, Any] = {}
+
+        if start_date or end_date:
+            created_at_filter: Dict[str, Any] = {}
+            if start_date:
+                created_at_filter["$gte"] = datetime.fromisoformat(start_date)
+            if end_date:
+                created_at_filter["$lte"] = datetime.fromisoformat(end_date)
+            filters["created_at"] = created_at_filter
+
+        if filters:
+            pipeline.append({"$match": filters})
+
+        pipeline.extend(
+            [
+                {
+                    "$project": {
+                        "bucket": {
+                            "$dateToString": {
+                                "format": date_format,
+                                "date": "$created_at",
+                            }
+                        },
+                        "risk_score": 1,
+                        "source": 1,
+                    }
+                },
+                {
+                    "$group": {
+                        "_id": "$bucket",
+                        "time": {"$first": "$bucket"},
+                        "total": {"$sum": 1},
+                        "critical": {
+                            "$sum": {
+                                "$cond": [{"$gte": ["$risk_score", 0.9]}, 1, 0]
+                            }
+                        },
+                        "high": {
+                            "$sum": {
+                                "$cond": [
+                                    {
+                                        "$and": [
+                                            {"$gte": ["$risk_score", 0.7]},
+                                            {"$lt": ["$risk_score", 0.9]},
+                                        ]
+                                    },
+                                    1,
+                                    0,
+                                ]
+                            }
+                        },
+                        "telegram": {
+                            "$sum": {
+                                "$cond": [
+                                    {"$eq": ["$source", "telegram"]},
+                                    1,
+                                    0,
+                                ]
+                            }
+                        },
+                        "twitter": {
+                            "$sum": {
+                                "$cond": [
+                                    {"$eq": ["$source", "twitter"]},
+                                    1,
+                                    0,
+                                ]
+                            }
+                        },
+                    }
+                },
+                {"$sort": {"_id": 1}},
+                {
+                    "$project": {
+                        "_id": 0,
+                        "time": 1,
+                        "total": 1,
+                        "critical": 1,
+                        "high": 1,
+                        "telegram": 1,
+                        "twitter": 1,
+                    }
+                },
+            ]
+        )
+
+        if limit:
+            pipeline.append({"$limit": limit})
+
+        return await self.threat_collection.aggregate(pipeline).to_list(None)
 
     async def listen_for_alerts(self):
         async with self.alert_collection.watch(

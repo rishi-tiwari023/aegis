@@ -53,6 +53,7 @@ function SidebarContent({ compact = false, items, onNavigate, showBrand = true }
                 if (isMonitor) clearBadge()
                 if (onNavigate) onNavigate()
               }}
+              end={item.to === '/'}
               to={item.to}
               className={({ isActive }) =>
                 [
