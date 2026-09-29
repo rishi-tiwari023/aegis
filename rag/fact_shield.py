@@ -51,7 +51,7 @@ class FactShieldReportGenerator:
             }
 
         # Analyze evidence stances & relevance
-        supporting = [e for e in evidence_list if e.get("stance") == "SUPPORTS" or (e.get("stance") != "REFUTES" and e.get("relevance_score", 0) > 0.8)]
+        supporting = [e for e in evidence_list if e.get("stance") == "SUPPORTS"]
         refuting = [e for e in evidence_list if e.get("stance") == "REFUTES"]
         
         # Calculate verdict and confidence
