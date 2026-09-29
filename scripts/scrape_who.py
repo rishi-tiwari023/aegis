@@ -70,36 +70,32 @@ def extract_date(data: dict, soup: BeautifulSoup) -> str:
         except ValueError:
             pass
 
-    page_text = soup.get_text(" ", strip=True)
+    return ""
 
-    visible_date = re.search(
-        r"\b(\d{1,2} [A-Z][a-z]+ \d{4})\b",
-        page_text,
+
+def extract_evidence(soup: BeautifulSoup) -> str:
+    """Extract the article body without using page descriptions."""
+    article = soup.select_one(".sf-detail-body-wrapper")
+
+    if article is None:
+        article = soup.find("article")
+
+    if article is None:
+        raise ValueError("WHO article body was not found.")
+
+    for element in article.select(
+        "script, style, nav, form, button"
+    ):
+        element.decompose()
+
+    evidence = normalize_text(
+        article.get_text(" ", strip=True)
     )
 
-    if visible_date:
-        try:
-            return datetime.strptime(
-                visible_date.group(1),
-                "%d %B %Y",
-            ).date().isoformat()
-        except ValueError:
-            pass
+    if not evidence:
+        raise ValueError("WHO article body is empty.")
 
-    return ""
-
-
-def extract_meta_description(soup: BeautifulSoup) -> str:
-    for attributes in [
-        {"property": "og:description"},
-        {"name": "description"},
-    ]:
-        tag = soup.find("meta", attrs=attributes)
-
-        if tag and tag.get("content"):
-            return normalize_text(tag["content"])
-
-    return ""
+    return evidence
 
 
 def scrape_url(url: str, topic: str) -> dict:
@@ -126,26 +122,19 @@ def scrape_url(url: str, topic: str) -> dict:
         )
     )
 
-    article_body = normalize_text(
-        str(data.get("articleBody") or "")
-    )
+    if not title:
+        raise ValueError("WHO article title was not found.")
 
-    meta_description = extract_meta_description(soup)
-
-    evidence = article_body or meta_description
-
-    if not evidence:
-        evidence = normalize_text(
-            soup.get_text(" ", strip=True)
-        )
+    published_date = extract_date(data, soup)
+    evidence = extract_evidence(soup)
 
     return {
         "claim": title,
         "verdict": "UNVERIFIED",
-        "evidence": evidence[:20000],
+        "evidence": evidence,
         "source_url": url,
-        "source_name": "WHO/CDC",
-        "date": extract_date(data, soup),
+        "source_name": "WHO",
+        "date": published_date,
         "topic": topic.lower(),
     }
 
@@ -177,8 +166,13 @@ def main() -> None:
 
     args = parser.parse_args()
 
+    if args.delay < 0:
+        parser.error("--delay must be zero or greater")
+
     output_path = Path(args.output)
     output_path.parent.mkdir(parents=True, exist_ok=True)
+
+    failures = 0
 
     with output_path.open("a", encoding="utf-8") as output:
         for index, url in enumerate(args.url):
@@ -186,23 +180,26 @@ def main() -> None:
                 record = scrape_url(url, args.topic)
 
                 output.write(
-                    json.dumps(
-                        record,
-                        ensure_ascii=False,
-                    )
+                    json.dumps(record, ensure_ascii=False)
                     + "\n"
                 )
+                output.flush()
 
                 print(f"Saved: {url}")
 
             except requests.RequestException as error:
+                failures += 1
                 print(f"Request failed for {url}: {error}")
 
             except Exception as error:
+                failures += 1
                 print(f"Could not process {url}: {error}")
 
             if index < len(args.url) - 1:
                 time.sleep(args.delay)
+
+    if failures:
+        raise SystemExit(1)
 
 
 if __name__ == "__main__":
