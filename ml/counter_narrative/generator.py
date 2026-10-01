@@ -3,18 +3,110 @@ import re
 from typing import List, Optional
 
 from ml.counter_narrative.bedrock_client import BedrockClient, BedrockError
-from ml.counter_narrative.prompts import (
-    build_evidence_verification_prompt,
-    format_evidence_context,
-)
-from ml.counter_narrative.schemas import (
-    Citation,
-    CounterNarrativeResult,
-    EvidenceSet,
-    VerificationResult,
-    VerificationVerdict,
-)
+from ml.counter_narrative.prompts import (build_evidence_verification_prompt,
+                                          format_evidence_context)
+from ml.counter_narrative.schemas import (Citation, CounterNarrativeResult,
+                                          Evidence, EvidenceSet,
+                                          VerificationResult,
+                                          VerificationVerdict)
 from ml.counter_narrative.search import BaseSearchProvider
+
+
+class CitationValidator:
+    """Internal validation layer for grounding citations strictly in EvidenceSet."""
+
+    @staticmethod
+    def parse_evidence_index(ref: str) -> Optional[int]:
+        if not ref or not isinstance(ref, str):
+            return None
+        match = re.search(r"EVIDENCE_(\d+)", ref)
+        if not match:
+            return None
+        try:
+            num = int(match.group(1))
+            if num < 1:
+                return None
+            return num - 1
+        except ValueError:
+            return None
+
+    @classmethod
+    def extract_referenced_indices(
+        cls,
+        narrative_text: Optional[str] = None,
+        cited_ids: Optional[List[str]] = None,
+        verification_result: Optional[VerificationResult] = None,
+    ) -> List[int]:
+        raw_refs: List[str] = []
+
+        if narrative_text and isinstance(narrative_text, str):
+            raw_refs.extend(re.findall(r"EVIDENCE_\d+", narrative_text))
+
+        if cited_ids and isinstance(cited_ids, list):
+            for item in cited_ids:
+                if isinstance(item, str):
+                    raw_refs.extend(re.findall(r"EVIDENCE_\d+", item))
+
+        if verification_result:
+            all_sources = (verification_result.supporting_sources or []) + (
+                verification_result.contradicting_sources or []
+            )
+            for src in all_sources:
+                if isinstance(src, str):
+                    raw_refs.extend(re.findall(r"EVIDENCE_\d+", src))
+
+        indices: List[int] = []
+        seen = set()
+        for ref in raw_refs:
+            idx = cls.parse_evidence_index(ref)
+            if idx is not None and idx not in seen:
+                seen.add(idx)
+                indices.append(idx)
+
+        return indices
+
+    @classmethod
+    def validate_and_build_citations(
+        cls,
+        evidence_set: Optional[EvidenceSet],
+        cited_ids: Optional[List[str]] = None,
+        verification_result: Optional[VerificationResult] = None,
+        narrative_text: Optional[str] = None,
+    ) -> List[Citation]:
+        if not evidence_set or not evidence_set.items:
+            return []
+
+        raw_indices = cls.extract_referenced_indices(
+            narrative_text=narrative_text,
+            cited_ids=cited_ids,
+            verification_result=verification_result,
+        )
+
+        valid_indices = [
+            idx for idx in raw_indices if 0 <= idx < len(evidence_set.items)
+        ]
+
+        sorted_indices = sorted(set(valid_indices))
+
+        citations: List[Citation] = []
+        for idx in sorted_indices:
+            item = evidence_set.items[idx]
+            title = (item.source_info or item.source_name or "Evidence Source").strip()
+            if not title:
+                title = "Evidence Source"
+            url = (item.url or "").strip()
+            snippet = (item.evidence_text or "").strip()
+            source_name = (item.source_name or item.source_info or "").strip() or None
+
+            citations.append(
+                Citation(
+                    title=title,
+                    url=url,
+                    snippet=snippet,
+                    source_name=source_name,
+                )
+            )
+        return citations
 
 
 class CounterNarrativeGenerator:
@@ -30,58 +122,18 @@ class CounterNarrativeGenerator:
 
     def _build_citations(
         self,
-        evidence_set: EvidenceSet,
+        evidence_set: Optional[EvidenceSet],
         cited_ids: Optional[List[str]] = None,
         verification_result: Optional[VerificationResult] = None,
+        narrative_text: Optional[str] = None,
     ) -> List[Citation]:
         """Map evidence items into validated Citation schema objects."""
-        if not evidence_set or not evidence_set.items:
-            return []
-
-        target_indices = set()
-
-        if cited_ids:
-            for cid in cited_ids:
-                if isinstance(cid, str) and "EVIDENCE_" in cid:
-                    match = re.search(r"EVIDENCE_(\d+)", cid)
-                    if match:
-                        idx = int(match.group(1)) - 1
-                        if 0 <= idx < len(evidence_set.items):
-                            target_indices.add(idx)
-
-        if verification_result:
-            all_sources = (
-                (verification_result.supporting_sources or [])
-                + (verification_result.contradicting_sources or [])
-            )
-            for src in all_sources:
-                if isinstance(src, str) and "EVIDENCE_" in src:
-                    match = re.search(r"EVIDENCE_(\d+)", src)
-                    if match:
-                        idx = int(match.group(1)) - 1
-                        if 0 <= idx < len(evidence_set.items):
-                            target_indices.add(idx)
-
-        if not target_indices:
-            target_indices = set(range(min(len(evidence_set.items), 3)))
-
-        citations: List[Citation] = []
-        for idx in sorted(target_indices):
-            item = evidence_set.items[idx]
-            title = (item.source_info or item.source_name or "Evidence Source").strip()
-            url = (item.url or "").strip()
-            snippet = (item.evidence_text or "").strip()
-            source_name = (item.source_name or item.source_info or "").strip() or None
-
-            citations.append(
-                Citation(
-                    title=title,
-                    url=url,
-                    snippet=snippet,
-                    source_name=source_name,
-                )
-            )
-        return citations
+        return CitationValidator.validate_and_build_citations(
+            evidence_set=evidence_set,
+            cited_ids=cited_ids,
+            verification_result=verification_result,
+            narrative_text=narrative_text,
+        )
 
     def _build_generation_prompt(
         self,
@@ -259,6 +311,7 @@ Return JSON only. Do not include preamble or conversational text outside the JSO
             evidence_set=evidence_set,
             cited_ids=cited_ids,
             verification_result=v_result,
+            narrative_text=narrative_text,
         )
 
         return CounterNarrativeResult(
@@ -268,3 +321,116 @@ Return JSON only. Do not include preamble or conversational text outside the JSO
             evidence_strength=v_result.evidence_strength,
         )
 
+
+def _run_citation_validation_tests() -> None:
+    ev1 = Evidence(
+        source_info="Source One",
+        evidence_text="Text 1",
+        url="https://example.com/source1",
+        source_name="Domain 1",
+    )
+    ev2 = Evidence(
+        source_info="Source Two",
+        evidence_text="Text 2",
+        url="https://example.com/source2",
+        source_name="Domain 2",
+    )
+    ev_set = EvidenceSet(claim="Test Claim", items=[ev1, ev2])
+
+    # Test A: EvidenceSet contains EVIDENCE_1 and EVIDENCE_2. Narrative references [EVIDENCE_1].
+    c_a = CitationValidator.validate_and_build_citations(
+        evidence_set=ev_set,
+        narrative_text="According to [EVIDENCE_1], this is true.",
+    )
+    assert len(c_a) == 1, f"Test A failed: expected 1 citation, got {len(c_a)}"
+    assert (
+        c_a[0].url == "https://example.com/source1"
+    ), f"Test A failed: url mismatch {c_a[0].url}"
+
+    # Test B: Narrative references [EVIDENCE_99].
+    c_b = CitationValidator.validate_and_build_citations(
+        evidence_set=ev_set,
+        narrative_text="According to [EVIDENCE_99], this is fake.",
+    )
+    assert len(c_b) == 0, f"Test B failed: expected 0 citations, got {len(c_b)}"
+
+    # Test C: Narrative references [EVIDENCE_1] twice.
+    c_c = CitationValidator.validate_and_build_citations(
+        evidence_set=ev_set,
+        narrative_text="See [EVIDENCE_1] and also [EVIDENCE_1].",
+    )
+    assert len(c_c) == 1, f"Test C failed: expected 1 citation, got {len(c_c)}"
+
+    # Test D: Narrative references [EVIDENCE_1] and [EVIDENCE_99].
+    c_d = CitationValidator.validate_and_build_citations(
+        evidence_set=ev_set,
+        narrative_text="See [EVIDENCE_1] and [EVIDENCE_99].",
+    )
+    assert len(c_d) == 1, f"Test D failed: expected 1 citation, got {len(c_d)}"
+    assert c_d[0].url == "https://example.com/source1"
+
+    # Test E: Narrative contains no evidence references.
+    c_e = CitationValidator.validate_and_build_citations(
+        evidence_set=ev_set,
+        narrative_text="No citations here.",
+    )
+    assert len(c_e) == 0, f"Test E failed: expected 0 citations, got {len(c_e)}"
+
+    # Test F: Evidence has a real URL such as https://example.com/source.
+    ev_f = Evidence(
+        source_info="Real Source",
+        evidence_text="Real Text",
+        url="https://example.com/source",
+    )
+    ev_set_f = EvidenceSet(claim="Test F", items=[ev_f])
+    c_f = CitationValidator.validate_and_build_citations(
+        evidence_set=ev_set_f,
+        narrative_text="Fake URL model generated: https://fake-news.org/fabricated [EVIDENCE_1]",
+    )
+    assert len(c_f) == 1
+    assert (
+        c_f[0].url == "https://example.com/source"
+    ), f"Test F failed: got {c_f[0].url}"
+
+    # Test G: Empty EvidenceSet.
+    c_g = CitationValidator.validate_and_build_citations(
+        evidence_set=EvidenceSet(claim="Empty"),
+        narrative_text="References [EVIDENCE_1]",
+    )
+    assert len(c_g) == 0, f"Test G failed: expected 0 citations, got {len(c_g)}"
+
+    c_g_none = CitationValidator.validate_and_build_citations(
+        evidence_set=None,
+        narrative_text="References [EVIDENCE_1]",
+    )
+    assert len(c_g_none) == 0, "Test G (None) failed: expected 0 citations"
+
+    # Edge cases: malformed references
+    c_malformed = CitationValidator.validate_and_build_citations(
+        evidence_set=ev_set,
+        narrative_text="Invalid refs: [EVIDENCE_], [EVIDENCE_abc], [EVIDENCE_0], [EVIDENCE_-1]",
+    )
+    assert (
+        len(c_malformed) == 0
+    ), f"Malformed test failed: expected 0 citations, got {len(c_malformed)}"
+
+    # Edge cases: missing optional metadata
+    ev_missing = Evidence(
+        source_info="Minimal Source",
+        evidence_text="Minimal Text",
+    )
+    ev_set_missing = EvidenceSet(claim="Missing metadata", items=[ev_missing])
+    c_missing = CitationValidator.validate_and_build_citations(
+        evidence_set=ev_set_missing,
+        narrative_text="Ref [EVIDENCE_1]",
+    )
+    assert len(c_missing) == 1
+    assert c_missing[0].title == "Minimal Source"
+    assert c_missing[0].url == ""
+    assert c_missing[0].snippet == "Minimal Text"
+
+    print("All citation validation tests passed successfully.")
+
+
+if __name__ == "__main__":
+    _run_citation_validation_tests()

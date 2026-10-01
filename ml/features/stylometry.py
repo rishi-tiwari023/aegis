@@ -11,7 +11,7 @@ Calculates statistical and linguistic writing-style metrics:
 import math
 import re
 from collections import Counter
-from typing import Dict, List, Any, Tuple
+from typing import Any, Dict, List, Tuple
 
 
 def compute_shannon_entropy(items: List[Any]) -> float:
@@ -20,7 +20,9 @@ def compute_shannon_entropy(items: List[Any]) -> float:
         return 0.0
     counts = Counter(items)
     total = len(items)
-    entropy = -sum((count / total) * math.log2(count / total) for count in counts.values())
+    entropy = -sum(
+        (count / total) * math.log2(count / total) for count in counts.values()
+    )
     return round(entropy, 4)
 
 
@@ -44,13 +46,13 @@ def compute_vocabulary_richness(words: List[str]) -> Dict[str, float]:
 
     # Yule's K calculation: K = 10^4 * (sum(m^2 * f_m) - N) / N^2
     freq_spectrum = Counter(word_counts.values())
-    sum_m2_fm = sum((m ** 2) * f_m for m, f_m in freq_spectrum.items())
-    yules_k = 10000.0 * (sum_m2_fm - total_words) / max((total_words ** 2), 1)
+    sum_m2_fm = sum((m**2) * f_m for m, f_m in freq_spectrum.items())
+    yules_k = 10000.0 * (sum_m2_fm - total_words) / max((total_words**2), 1)
 
     return {
         "ttr": round(ttr, 4),
         "hapax_legomena_ratio": round(hapax_ratio, 4),
-        "yules_k": round(max(0.0, yules_k), 4)
+        "yules_k": round(max(0.0, yules_k), 4),
     }
 
 
@@ -59,7 +61,7 @@ def compute_burstiness(sentences: List[str]) -> float:
     Measures variance in sentence length patterns (burstiness).
     Formula: (std - mean) / (std + mean)
     """
-    lengths = [len(re.findall(r'\b\w+\b', s.lower())) for s in sentences if s.strip()]
+    lengths = [len(re.findall(r"\b\w+\b", s.lower())) for s in sentences if s.strip()]
     if len(lengths) < 2:
         return 0.0
 
@@ -85,7 +87,7 @@ def compute_token_probability_stats(words: List[str]) -> Dict[str, float]:
             "avg_token_prob": 0.0,
             "std_token_prob": 0.0,
             "min_token_prob": 0.0,
-            "max_token_prob": 0.0
+            "max_token_prob": 0.0,
         }
 
     word_counts = Counter(words)
@@ -105,7 +107,7 @@ def compute_token_probability_stats(words: List[str]) -> Dict[str, float]:
         "avg_token_prob": round(avg_prob, 4),
         "std_token_prob": round(std_prob, 4),
         "min_token_prob": round(min(probs), 4),
-        "max_token_prob": round(max(probs), 4)
+        "max_token_prob": round(max(probs), 4),
     }
 
 
@@ -127,15 +129,15 @@ def extract_stylometric_features(text: str) -> Dict[str, float]:
             "avg_token_prob": 0.0,
             "std_token_prob": 0.0,
             "min_token_prob": 0.0,
-            "max_token_prob": 0.0
+            "max_token_prob": 0.0,
         }
 
     # Clean and tokenize
     raw_chars = list(text)
     clean_text = text.lower()
-    words = re.findall(r'\b\w+\b', clean_text)
+    words = re.findall(r"\b\w+\b", clean_text)
     bigrams = [f"{words[i]}_{words[i+1]}" for i in range(len(words) - 1)]
-    sentences = re.split(r'[.!?]+', text)
+    sentences = re.split(r"[.!?]+", text)
 
     # Calculate individual components
     char_ent = compute_shannon_entropy(raw_chars)
@@ -152,7 +154,7 @@ def extract_stylometric_features(text: str) -> Dict[str, float]:
         "bigram_entropy": bigram_ent,
         "burstiness": burst_score,
         **vocab_metrics,
-        **token_prob_stats
+        **token_prob_stats,
     }
 
     return features
@@ -172,5 +174,5 @@ def rank_feature_importance() -> List[Tuple[str, float]]:
         ("hapax_legomena_ratio", 0.68),
         ("bigram_entropy", 0.65),
         ("avg_token_prob", 0.61),
-        ("char_entropy", 0.54)
+        ("char_entropy", 0.54),
     ]

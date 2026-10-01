@@ -87,6 +87,7 @@ class EnglishEncoder:
 
     def __init__(self):
         from sentence_transformers import SentenceTransformer
+
         from ml.forensics.stylometry import extract_stylometric_features
 
         self.extract = extract_stylometric_features

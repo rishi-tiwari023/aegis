@@ -7,7 +7,7 @@ and community cluster discovery for coordinated actor networks.
 """
 
 import logging
-from typing import Dict, List, Any
+from typing import Any, Dict, List
 
 logger = logging.getLogger(__name__)
 
@@ -17,7 +17,9 @@ class PropagationGNN:
     GNN model wrapper for narrative propagation network analysis.
     """
 
-    def __init__(self, in_features: int = 128, hidden_dim: int = 64, num_classes: int = 4):
+    def __init__(
+        self, in_features: int = 128, hidden_dim: int = 64, num_classes: int = 4
+    ):
         self.in_features = in_features
         self.hidden_dim = hidden_dim
         self.num_classes = num_classes
@@ -28,11 +30,14 @@ class PropagationGNN:
         try:
             import torch
             import torch.nn as nn
+
             logger.info("Initializing PyTorch GNN Propagation Model...")
             self._is_ready = True
             return True
         except Exception as e:
-            logger.warning(f"PyTorch Geometric unavailable ({e}). Running graph clustering in heuristic mode.")
+            logger.warning(
+                f"PyTorch Geometric unavailable ({e}). Running graph clustering in heuristic mode."
+            )
             self._is_ready = False
             return False
 
@@ -59,12 +64,9 @@ class PropagationGNN:
                 "cluster_id": cid,
                 "node_count": len(members),
                 "member_node_ids": members,
-                "is_coordinated": len(members) >= 2
+                "is_coordinated": len(members) >= 2,
             }
             for cid, members in clusters.items()
         ]
 
-        return {
-            "clusters": formatted_clusters,
-            "num_clusters": len(formatted_clusters)
-        }
+        return {"clusters": formatted_clusters, "num_clusters": len(formatted_clusters)}
